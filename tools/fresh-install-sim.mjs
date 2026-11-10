@@ -20,11 +20,13 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 
-const PLUGIN = "C:/betterncm/plugins_dev/Kashiyomi";
+// BetterNCM's default install folder; set BETTERNCM_DIR if it lives elsewhere.
+const BETTERNCM = process.env.BETTERNCM_DIR ?? "C:/betterncm";
+const PLUGIN = `${BETTERNCM}/plugins_dev/Kashiyomi`;
 const PATHS = `${PLUGIN}/dev-paths.json`;
 // Outside the plugin directory: dev-install wipes it.
-const BACKUP = "C:/betterncm/kashiyomi-fresh-sim-backup.json";
-const SANDBOX = "C:/betterncm/kashiyomi-fresh-sim";
+const BACKUP = `${BETTERNCM}/kashiyomi-fresh-sim-backup.json`;
+const SANDBOX = `${BETTERNCM}/kashiyomi-fresh-sim`;
 const SETTINGS_KEY = "kashiyomi:settings";
 // Every key the plugin owns, not just the settings. The translation cache
 // outlived a reset and replayed AI translations onto a supposedly new install,

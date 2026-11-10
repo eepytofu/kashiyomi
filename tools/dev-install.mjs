@@ -7,7 +7,8 @@ import path from "node:path";
 const repo = path.resolve(import.meta.dirname, "..");
 // plugins_dev is BetterNCM's folder for unpacked development plugins; it is
 // loaded directly and survives restarts (plugins_runtime gets rebuilt).
-const target = process.argv[2] ?? "C:/betterncm/plugins_dev/Kashiyomi";
+const betterncm = process.env.BETTERNCM_DIR ?? "C:/betterncm";
+const target = process.argv[2] ?? `${betterncm}/plugins_dev/Kashiyomi`;
 
 async function exists(p) {
   try {
