@@ -1,4 +1,5 @@
-// Authored reading hints: lyrics sometimes carry the intended reading inline,
+// Authored reading hints like 天(そら)へ: the bracketed reading is hidden from the line and used as
+// the reading of the word before it, taking precedence over the analyzer.
 
 import { kataToHira } from "./kana.ts";
 
@@ -80,9 +81,8 @@ function* acceptedHints(line: string): Generator<AcceptedHint> {
   }
 }
 
-// A line-final kana parenthetical after mostly-kana content reads as a chant
-// echo (backing vocals), so a reading hint needs the annotated word to carry
-// real line context around it.
+// A bracketed kana reading at the end of the line is a chant echo, not a reading, when the word
+// is two or more characters and everything before it is kana (or empty).
 function isChantContext(line: string, matchIndex: number, word: string): boolean {
   const before = line.slice(0, matchIndex);
   return KANA_ONLY_LOOSE.test(before) && word.length >= 2;

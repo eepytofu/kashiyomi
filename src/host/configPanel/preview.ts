@@ -38,6 +38,7 @@ export function buildPreviewCard(column: HTMLElement): () => void {
     renderJapaneseLine(
       hintLine,
       // on:  今=0 宵=1 も=2 天=3 は=4 ␣=5 明=6 る=7 く=8
+      // off: 今=0 宵=1 も=2 天=3 （=4 そ=5 ら=6 ）=7 は=8 ␣=9 明=10 る=11 く=12
       settings.readingHints ? "今宵も天は　明るく" : "今宵も天（そら）は　明るく",
       settings.readingHints
         ? {
@@ -98,7 +99,7 @@ export function buildPreviewCard(column: HTMLElement): () => void {
     if (settings.useZhFont && settings.zhFontStack.trim() !== "") {
       zhLine.style.fontFamily = settings.zhFontStack;
     }
-    // The line stays even with pinyin off: it is also the only preview of the
+    // Kept even with pinyin off: it's also the only preview of the Chinese font.
     if (settings.pinyin) {
       renderPinyinRow(zhLine, romanizeMandarin(ZH_SAMPLE, {
         tones: settings.pinyinTones,

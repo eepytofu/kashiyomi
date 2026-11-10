@@ -52,7 +52,8 @@ export function rowText(label: string, description: string): HTMLElement {
   labelEl.className = "kc-label";
   labelEl.textContent = label;
   text.appendChild(labelEl);
-  // A description that only restates its label is noise, and it also makes the
+  // Descriptions that only repeat the label are blanked per language in i18n.ts; skip the empty
+  // div so the row isn't taller than its neighbours.
   if (description !== "") {
     const desc = document.createElement("div");
     desc.className = "kc-desc";

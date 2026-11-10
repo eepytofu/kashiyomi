@@ -43,8 +43,7 @@ export const PANEL_CSS = `
 /* The side column stays within the plugin-owned scroll area. */
 .kashiyomi-config .kc-col-side { position: sticky; top: 0; align-self: start; }
 /* NCM's own settings strip: tabs left, underline on the active one, in its red.
-   Not a card and not a pill row — flat, with a hairline under the whole strip,
-   rather than as a control this plugin invented. */
+   Not a card or a pill row: flat, with a hairline under the strip like NCM's own, so it reads as part of the app. */
 .kashiyomi-config .kc-tabs {
   display: flex; flex: none; flex-wrap: wrap; align-items: flex-end;
   justify-content: space-between; gap: 8px 16px; margin-bottom: 6px;
@@ -63,8 +62,7 @@ export const PANEL_CSS = `
 .kashiyomi-config .kc-tab:hover { opacity: 0.85; }
 .kashiyomi-config .kc-tab-on { opacity: 1; }
 /* A rounded 3px bar, not a square border-bottom, in NCM's own red. Measured off
-   the host's active tab indicator: #ff3a3a, not the #ec4141 this plugin used
-   off beside a real NCM control. */
+   the host's active tab: #ff3a3a. The old #ec4141 looked off next to real NCM controls. */
 .kashiyomi-config .kc-tab-on::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 2px;
   height: 3px; border-radius: 20px; background: rgb(255, 58, 58);
@@ -77,8 +75,8 @@ export const PANEL_CSS = `
 .kashiyomi-config .kc-switch { position: relative; flex: none; width: 40px; height: 24px; cursor: pointer; }
 .kashiyomi-config .kc-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 /* Off is a hollow outlined track, on is filled — so the state is legible from
-   the shape alone and does not depend on seeing the red. An inset shadow rather
-   gaps back onto half pixels. */
+   the shape alone and does not depend on seeing the red. An inset shadow, not a
+   border: a border would push the knob onto half pixels. */
 .kashiyomi-config .kc-track {
   position: absolute; inset: 0; border-radius: 999px;
   background: transparent; box-shadow: inset 0 0 0 2px var(--kc-switch-outline);

@@ -35,7 +35,8 @@ export function renderJapaneseLine(
       const ruby = document.createElement("ruby");
       const classes = ["kashiyomi-ruby"];
       if (segment.origin === "authored") classes.push("kashiyomi-authored");
-      // A reading wider than its word overhangs on both sides. Two readings
+      // Wide readings only collide across a space, so the clearance goes only on the sides that
+      // face a space.
       if (SPACE_CHAR.test(displayText[segment.start - 1] ?? "")) classes.push("kashiyomi-ruby-gap-start");
       if (SPACE_CHAR.test(displayText[segment.end] ?? "")) classes.push("kashiyomi-ruby-gap-end");
       ruby.className = classes.join(" ");
@@ -81,7 +82,8 @@ function romajiRow(annotation: JapaneseLineAnnotation): HTMLElement {
 export function renderNoticeRow(el: HTMLElement, message: string): void {
   const row = document.createElement("div");
   row.className = `${ROW_CLASS} kashiyomi-notice`;
-  // Tagged with the panel language, not the song's. Rows are normally tagged
+  // Panel language, not the song's: this row is the plugin talking. Untagged, it would get the
+  // reading-row font and render Chinese in a Japanese face.
   row.setAttribute("lang", panelLang() === "zh" ? "zh" : "en");
   row.textContent = message;
   el.appendChild(row);

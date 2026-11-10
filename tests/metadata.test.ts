@@ -54,10 +54,9 @@ test("detects chinese credits, including numbered ones", () => {
 });
 
 test("a slash-separated label may contain a concatenated role", () => {
-  // 洛阳怀, from the routed-chinese list in kashiyomi.log 2026-08-05. 编曲 is a
-  // table entry; 和声编写 is 和声 + 编写 run together. Requiring every
-  // slash-separated part to be a *direct* table hit dropped the whole line, so
-  // it was annotated with pinyin and sent to the translator as a lyric.
+  // 洛阳怀, captured 2026-08-05. 编曲 is a table entry; 和声编写 is 和声 + 编写
+  // run together, so requiring every slash-separated part to be a direct
+  // table hit dropped the whole line.
   assert.equal(isCreditLine("编曲/和声编写：PoKeR"), true);
   assert.equal(isCreditLine("编曲/和声编写:PoKeR"), true);
   // The concatenation on its own already worked. Pinned so the two paths cannot
@@ -247,10 +246,10 @@ test("concatenated roles are recognized without being listed", () => {
 });
 
 test("a rights notice is recognized without a label or a colon", () => {
-  // Standard boilerplate, not a capture: no song held here has ever carried
-  // one, and the user reports they turn up. Written from the forms the notices
-  // actually take rather than invented, but do not read this as evidence of
-  // what NetEase serves — replace it the first time a capture shows one.
+  // Standard boilerplate, not a capture: no song in these fixtures has carried
+  // one, but they do turn up. Written from the forms the notices actually take,
+  // not invented. Don't read this as evidence of what NetEase serves — replace
+  // it the first time a capture shows one.
   for (const line of [
     "未经许可不得使用",
     "未经著作权人许可，不得翻唱、翻录或使用",

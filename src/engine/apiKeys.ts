@@ -1,6 +1,6 @@
 // Multiple API keys with rotation. When one key is rate limited or rejected,
 // the next is tried for the same request, and the exhausted key rests before
-// being offered again. Pure logic; no host imports.
+// being offered again.
 
 /** How long a key that hit a limit is pushed to the back of the queue. */
 export const KEY_COOLDOWN_MS = 10 * 60 * 1000;
@@ -17,7 +17,8 @@ export function parseApiKeys(value: string): string[] {
 }
 
 /**
- * Order keys so the next attempt starts after the last one that worked, and
+ * Rotate from the last key that worked. Keys cooling down after a limit go last but are never
+ * dropped, so a stale cooldown can't block translation.
  */
 export function orderApiKeys(
   keys: readonly string[],

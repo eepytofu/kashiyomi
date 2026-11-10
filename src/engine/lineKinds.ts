@@ -17,9 +17,8 @@ export type ClassifiableLine = {
 };
 
 /**
- * How far into the song the credit-shape fallback is allowed to look.
- * Credits sit at the top of every lyric file NetEase serves (lines 1-3 in
- * all three songs captured so far); further down, a colon is just a colon.
+ * Credits usually open the file, so the shape-only fallback looks at the first few lines. Trailing
+ * blocks are found by the credit run instead.
  */
 export const CREDIT_SCAN_LINES = 6;
 
@@ -32,7 +31,8 @@ export function classifyLines(lines: readonly ClassifiableLine[]): LineKind[] {
 
   return lines.map((line, index) => {
     if (isPartMarkerLine(line.text)) return "marker";
-    // Its own kind rather than a credit, because a credit is annotated when the
+    // Its own kind, not a credit: credits can be annotated on request, a rights notice never
+    // should be. It can't continue a credit run either.
     if (isCopyrightNotice(line.text)) return "notice";
     if (isCreditLine(line.text)) return "credit";
     if (inCreditRun[index] && hasCreditShape(line.text)) return "credit";

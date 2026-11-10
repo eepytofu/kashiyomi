@@ -134,8 +134,6 @@ export async function translateSong(
   return parsed;
 }
 
-// ---- providers ---------------------------------------------------------
-
 type ProviderRequest = {
   url: string;
   headers: Record<string, string>;

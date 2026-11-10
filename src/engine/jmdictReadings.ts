@@ -1,4 +1,4 @@
-// A lexical reading layer over the analyzer's output. Pure; no host imports.
+// A lexical reading layer over the analyzer's output.
 
 import { HAN_CHAR, hiraToKata } from "./kana.ts";
 import type { AnalyzerToken } from "./tokens.ts";
@@ -34,7 +34,8 @@ export function applyJmdictReadings(
     if (found === undefined) return token;
     const reading = hiraToKata(found);
 
-    // Fill an abstention. The analyzer produced no reading, so there is no
+    // The analyzer left it blank, so filling it can't make anything worse (this is what fills
+    // in 磊々 as らいらい).
     if (token.readingKana === "") return { ...token, readingKana: reading };
 
     return token;

@@ -109,7 +109,8 @@ const STRINGS = {
     dictError_cancelUnavailable: "This operation can no longer be cancelled.",
     // Shown over the settings that do nothing until a dictionary is installed.
     dictNeededForThese: "Greyed settings need the Japanese dictionary.",
-    // Shown on the lyrics page itself when a Japanese line has no dictionary to
+    // Shown on the lyrics page when a Japanese line has no dictionary: the fact first, then
+    // where to fix it.
     dictNoticeMissing:
       "No Japanese dictionary installed. Download it in Kashiyomi settings, or turn this notice off there.",
     lyricDictNotice: "Missing dictionary notice",
@@ -118,8 +119,7 @@ const STRINGS = {
     debugDesc: "Verbose logs in the console and kashiyomi.log",
     panelLanguage: "Panel language",
     // Hover text on the unlabelled EN/中文 toggle, so it has to say what the
-    // control changes as well as what it leaves alone. Trimmed to the second
-    // half once and that left a tooltip explaining only what it does not do.
+    // control changes as well as what it leaves alone.
     panelLanguageDesc: "Language of this panel only. Does not affect lyrics or translation",
     preview: "Preview",
     about: "About",

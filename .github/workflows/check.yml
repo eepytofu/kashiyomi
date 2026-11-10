@@ -1,7 +1,7 @@
 # Runs what a change can break without a dictionary or NetEase present.
 #
-# The Sudachi dictionary is 360 MB and gitignored, so anything needing it is out
-# of scope here: the Rust smoke test that loads it is `#[ignore]`d, and the
+# Sudachi dictionaries are large and gitignored, so anything needing them is out
+# of scope here: the Rust smoke test that loads one is `#[ignore]`d, and the
 # engine suite runs on fixtures. `npm run capture` needs a live NCM and cannot
 # run in CI at all.
 name: check
@@ -26,11 +26,11 @@ jobs:
       # tsc covers the JS half of the CEF 91 constraint. The CSS half has no
       # type system: an unsupported property is dropped silently, so the only
       # thing standing between a stray accent-color and a wrong-looking
-      # control is this. Same mistake shipped twice before it existed.
+      # control is this.
       - run: npm run typecheck
       - run: npm run build
-      # A stale mutation pattern exits non-zero here rather than being noticed
-      # by hand three weeks later, which is how two of them once went unfixed.
+      # Exits non-zero on a stale mutation pattern, instead of leaving it for
+      # someone to notice.
       - run: npm run mutate
 
   native:

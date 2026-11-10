@@ -7,19 +7,11 @@
 //   node tools/mutation/run.mjs tools/mutation/cjk-mutations.json
 //   node tools/mutation/run.mjs tools/mutation/engine-mutations.json <id>...
 //
-// **The working tree is never written to.** Everything happens in a throwaway
-// copy under the OS temp directory, and the mutated file is written there.
-//
-// It used to mutate the checkout in place and restore in a `finally`, an exit
-// handler and every signal — which still lost twice, because a hard kill runs
-// none of those and left `apiKeys.ts` holding a mutant with key rotation
-// silently disabled. Restoring correctly is a weaker property than never
-// breaking it: with a copy there is nothing to restore, the sweep no longer
-// blocks editing, building, typechecking or committing while it runs, and a
-// kill at any moment leaves the checkout exactly as it was.
+// Works in a temp copy, never the checkout, so a killed run can't leave a
+// mutant behind.
 //
 // The copy is src/ + tests/ + package.json (for `"type": "module"`), with
-// node_modules as a junction rather than a copy — 480 KB against gigabytes.
+// node_modules as a junction rather than a copy.
 
 import { spawnSync } from "node:child_process";
 import { cpSync, copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

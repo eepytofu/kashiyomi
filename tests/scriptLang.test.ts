@@ -4,7 +4,7 @@ import { labelScript, scriptForFont, targetLangScript } from "../src/engine/scri
 
 // Lyric fixtures are captured lines from 下等马 (ChiliChill / 洛天依), 2026-08-05.
 // Translation fixtures are marked as constructed, because no captured song has
-// been translated to a CJK target on this install.
+// a CJK translation target yet.
 
 test("kana decides outright, whatever the caller's evidence says", () => {
   // 下等马 line 7: a Mandarin line ending in kana.

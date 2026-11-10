@@ -1,4 +1,5 @@
-// Mandarin pinyin via pinyin-pro. The default dictionary misses ordinary
+// Mandarin pinyin via pinyin-pro. The default dictionary gets common words
+// wrong (诗行 is shī háng), so the host registers the complete one before romanizing.
 
 import { addDict, OutputFormat, segment } from "pinyin-pro";
 import { toLatinPunctuation } from "./latinPunctuation.ts";
@@ -46,7 +47,8 @@ export function romanizeMandarin(text: string, options: PinyinOptions): string {
     format: OutputFormat.AllArray,
     nonZh: "consecutive",
     toneType: options.tones ? "symbol" : "none",
-    // 一 and 不 are written with their changed tone in ordinary pinyin: 一个 is
+    // 一 and 不 take their changed tone (一个 yí gè, 不是 bú shì), like dictionaries. Third-tone
+    // sandhi is never written, and pinyin-pro doesn't apply it here.
     toneSandhi: true,
   });
   const parts: string[] = [];

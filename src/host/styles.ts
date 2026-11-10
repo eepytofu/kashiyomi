@@ -28,7 +28,8 @@ export function applyStyles(): void {
     MAX_FURIGANA_SIZE,
     Math.max(MIN_FURIGANA_SIZE, Math.round(settings.furiganaSize)),
   );
-  // Rows first, so the [lang] rules below can override them. Both carry
+  // Rows first, so the [lang] rules below win. Untagged rows are Latin and keep the reading-row
+  // font across songs.
   let fontRule = "";
   if (settings.useRowFont && settings.rowFontStack.trim() !== "") {
     fontRule += `.${ROW_CLASS} { font-family: ${settings.rowFontStack} !important; }\n`;
@@ -41,7 +42,8 @@ export function applyStyles(): void {
     fontRule += `ul.lyric li p[lang="zh"] { font-family: ${settings.zhFontStack} !important; }\n`;
     fontRule += `.${ROW_CLASS}[lang="zh"] { font-family: ${settings.zhFontStack} !important; }\n`;
   }
-  // The notice is the plugin's own copy, so it follows the panel language and
+  // The notice follows the panel language, not the song, and is always emitted: useZhFont is
+  // off by default, and without this a Chinese notice renders in a Japanese face.
   const noticeZh = settings.zhFontStack.trim() === "" ? DEFAULT_ZH_FONT_STACK : settings.zhFontStack;
   fontRule += `.${ROW_CLASS}.kashiyomi-notice[lang="zh"] { font-family: ${noticeZh} !important; }\n`;
   style.textContent = `
@@ -61,9 +63,8 @@ export function applyStyles(): void {
   font-style: italic;
   opacity: 0.55;
 }
-/**
- * A reading wider than its word overhangs the ruby box and can collide with
- */
+/* Wide readings can collide across the space between phrases; 0.2em on each side that faces a
+   space cleared every measured case. */
 ruby.kashiyomi-ruby-gap-start {
   margin-inline-start: 0.2em;
 }

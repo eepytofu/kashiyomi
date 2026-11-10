@@ -3,26 +3,18 @@ import { test } from "node:test";
 import { classifyLines } from "../src/engine/lineKinds.ts";
 
 /**
- * 白马过了离原 (冉语优 / 海伊 / 星尘Minus), captured from the running app on
- * 2026-08-04 with `npm run capture`, read from data-kashiyomi-src so this is
- * NetEase's own text and not our repaired output. 译 was off, which is the
- * default, so every line is untranslated and the credit-shape fallback is
- * inert: classification here rests entirely on the role table and the marker
- * pattern.
+ * 白马过了离原 (冉语优 / 海伊 / 星尘Minus), captured 2026-08-04 with
+ * `npm run capture`, read from data-kashiyomi-src so this is NetEase's
+ * own text, not repaired output. 译 was off (the default), so classification
+ * rests on the role table and the marker pattern.
  *
- * It is the regression test for the credit block a duet upload actually ships:
- * eleven of them, which is why no window constant can be trusted, plus
- * 和声编写 (和声 + 编写, decomposed rather than listed) and 笛子, which must not
- * decompose into itself.
+ * Tests the credit block a duet upload actually ships: eleven credits (so no
+ * window constant can be trusted), plus 和声编写 (和声 + 编写, decomposed
+ * rather than listed) and 笛子, which must not decompose into itself.
  *
- * **Trimmed 2026-08-06 for copyright, not for test quality.** It previously held
- * all 38 sung lines — the complete work, verbatim, in a public repo. Kept: the
- * whole credit block and every marker (role labels and names, which are not the
- * work) plus the sung lines that carry real signal, chiefly the comma-free
- * ten-character ones that come closest to passing for a label and 是你么, which
- * opens on a SENTENCE_CHARS character. Provenance is intact — what is here is
- * still the capture. Filling the gap with invented lines would have traded a
- * small legal exposure for the exact defect this file exists to prevent.
+ * Sung lines kept here are the ones that carry signal: comma-free
+ * ten-character lines that come closest to passing for a label, and 是你么,
+ * which opens on a SENTENCE_CHARS character.
  */
 const BAIMA = [
   "作词: 冉语优",

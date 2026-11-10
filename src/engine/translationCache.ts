@@ -1,6 +1,5 @@
 // Translation cache policy: LRU eviction (no expiry) and recovery when storage
-// is full. Storage is injected so this is testable without a browser. Pure logic;
-// no host imports.
+// is full. Storage is injected so this is testable without a browser.
 
 export type CacheStorage = {
   getItem(key: string): string | null;
@@ -20,11 +19,7 @@ function lastUsed(entry: CacheEntry): number {
 }
 
 export const CACHE_KEY = "kashiyomi:txcache";
-/**
- * Songs kept. Raised from 80 on 2026-08-06 after a live install was found
- * sitting at **78 of 80** — the cap was one song from evicting translations the
- * user had already paid for, which is the opposite of what a cache is for.
- */
+/** Songs kept. Kept high so translations people have already paid for are not evicted. */
 export const CACHE_CAP = 500;
 
 function emptyEnvelope(): Envelope {

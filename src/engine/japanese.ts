@@ -1,4 +1,5 @@
-// Assembles the per-line Japanese annotation: analyzer tokens + authored
+// Builds one Japanese line's furigana and romaji from analyzer tokens plus authored hints.
+// Hints win.
 
 import { alignFurigana } from "./furigana.ts";
 import { kanaToRomaji } from "./romaji.ts";
@@ -10,7 +11,8 @@ import { isNumeral, readCountedPhrase, readKanjiNumeral, readKnownPhrase } from 
 
 
 /**
- * Reading for a numeral at `index`, taking the following counter token with it
+ * Reading for a numeral, taking the next counter with it when the pair changes sound (三匹 is さんびき).
+ * Undefined when unsure, so the analyzer's answer stays.
  */
 function numeralReading(
   tokens: readonly AnalyzerToken[],
@@ -96,7 +98,8 @@ export function annotateJapaneseLine(
     const token = tokens[i]!;
     const hint = hints.find((h) => h.start < token.end && h.end > token.start);
     if (!hint) {
-      // SudachiDict returns numerals as 数詞 with no reading at all, so 三人
+      // Sudachi gives numerals no reading (三人 comes back as 三[∅] 人[ニン]), so read them here,
+      // together with the counter when the pair changes sound.
       const numeral = numeralReading(tokens, i);
       if (numeral) {
         furigana.push({
@@ -196,7 +199,6 @@ function particleSpecial(token: AnalyzerToken): string | undefined {
   return undefined;
 }
 
-/** True when a token continues the previous word rather than starting a new one. */
 function attachesToPrevious(previous: AnalyzerToken | undefined, token: AnalyzerToken): boolean {
   if (previous === undefined) return false;
   const previousPos = previous.rawPos[0] ?? "";

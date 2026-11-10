@@ -1,8 +1,5 @@
 // Capture the lyric lines NetEase is actually rendering, over the Chrome
-// DevTools Protocol. This is what makes a test fixture traceable: a fixture
-// typed from memory has been wrong three times, most recently
-// a 千本桜 line the song does not contain, which sat in two tests as the proof
-// that Japanese-only glyph detection works.
+// DevTools Protocol, so a fixture is traceable to the live player.
 //
 //   node tools/capture/lyrics.mjs                 # pretty summary
 //   node tools/capture/lyrics.mjs --json > x.json # machine-readable
@@ -12,9 +9,9 @@
 // Two things this gets right that an ad-hoc snippet does not:
 //
 //   - It reads `data-kashiyomi-src`, the untouched original, in preference to
-//     the rendered text. Kanji repair rewrites the DOM (繼續 -> 継続), so
+//     the rendered text. Kanji repair rewrites the DOM (繼續 to 継続), so
 //     reading textContent back can capture our own output as if it were the
-//     source. That exact mistake produced a whole misdesigned routing ladder.
+//     source.
 //   - It records translation presence per line, which only exists in the DOM
 //     while NCM's 译 toggle is on and is not recoverable from the text.
 

@@ -1,4 +1,4 @@
-// The user's own word→reading list. Pure; no host imports.
+// The user's own word→reading list.
 
 import { hiraToKata } from "./kana.ts";
 import type { AnalyzerToken } from "./tokens.ts";
@@ -19,7 +19,7 @@ export function parseReadingOverrides(text: string): Map<string, string> {
   return overrides;
 }
 
-/** Replace the reading of every token whose surface the user has an entry for. */
+/** Whole-token matches only, so 春風亭 is left alone. */
 export function applyReadingOverrides(
   tokens: readonly AnalyzerToken[],
   overrides: ReadonlyMap<string, string>,

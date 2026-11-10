@@ -1,13 +1,12 @@
-// The half of the Stage 2 benchmark that needs a running player: what the
-// plugin costs the lyrics page while a song is simply playing.
+// The live-player benchmark: what the plugin costs the lyrics page while a
+// song is simply playing.
 //
 //   node tools/bench-live.mjs
 //
 // NCM must be running with --remote-debugging-port=9223, with a song loaded.
 //
-// The thing being chased is in kashiyomi.log: `selector "ul.lyric li p" matched
-// 65 lines` fires roughly once a second, continuously, driven by NCM's own
-// scroll and highlight churn rather than by anything we do. The annotated-check
+// The lyric observer fires about once a second from NCM's own scroll and
+// highlight churn; this measures what that costs. The annotated-check
 // short-circuits it, so it is probably cheap — but "probably cheap, once a
 // second, forever" is the shape of thing that gets measured, not assumed.
 //

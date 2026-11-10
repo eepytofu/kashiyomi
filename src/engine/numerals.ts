@@ -1,5 +1,5 @@
 // Readings for kanji numerals, and the sound changes they trigger against a
-// following counter. Pure; no host imports.
+// following counter.
 
 const DIGITS: Record<string, string> = {
   〇: "ぜろ", 零: "れい",
@@ -25,11 +25,11 @@ const POWER_EUPHONY: Record<string, Record<string, string>> = {
 const BARE_POWER: Record<string, string> = { 十: "じゅう", 百: "ひゃく", 千: "せん" };
 
 /**
- * Arabic digits, halfwidth and fullwidth. Lyrics write both, and the analyzer
+ * Arabic digits, halfwidth and fullwidth. The analyzer gives them no reading, so 3匹 would voice as
+ * "3 hiki" instead of さんびき.
  */
 const ARABIC = /^[0-9０-９]+$/u;
 
-/** Convert an Arabic run to the kanji numeral that reads the same way. */
 function arabicToKanji(text: string): string {
   const digits = [...text].map((c) => "0123456789".indexOf(c) >= 0
     ? "0123456789".indexOf(c)
@@ -44,13 +44,12 @@ function arabicToKanji(text: string): string {
   digits.forEach((d, idx) => {
     const power = POWERS[digits.length - 1 - idx]!;
     if (d === 0) return;
-    // 十/百/千 with a leading one are written bare: 21 is 二十一, not 二十一.
+    // 十/百/千 with a leading one are written bare: 11 is 十一, not 一十一.
     out += (d === 1 && power !== "") ? power : KANJI[d]! + power;
   });
   return out;
 }
 
-/** True when every character is part of a kanji numeral. */
 export function isKanjiNumeral(text: string): boolean {
   if (text === "") return false;
   for (const ch of text) {

@@ -1,4 +1,5 @@
-// Rows specific to the AI translation lane. Kept apart from rows.ts because
+// AI translation rows. Separate from rows.ts because they know about providers, languages,
+// secret keys and the cache count.
 
 import { t, tSongsCached } from "../i18n.ts";
 import { getSettings, updateSettings, type Settings } from "../settings.ts";
@@ -8,7 +9,8 @@ import { dropdown } from "./dropdown.ts";
 import { row, rowText, textInput } from "./rows.ts";
 
 /**
- * `onProvider` updates the rows the choice affects: the base URL and the model
+ * `onProvider` updates only the rows the provider affects (base URL, model placeholder), so the
+ * dropdown keeps focus instead of the whole panel rebuilding.
  */
 export function providerRow(onProvider: (provider: Settings["aiProvider"]) => void): HTMLElement {
   const el = row();
@@ -154,8 +156,7 @@ export function apiKeysRow(): HTMLElement {
 
 /**
  * The count is the point of this row, so it renders with or without a
- * description. Emptying `aiClearCacheDesc` left the interpolation producing a
- * leading space before "(3 songs stored)".
+ * description.
  */
 function cacheDesc(count: number): string {
   const desc = t("aiClearCacheDesc");

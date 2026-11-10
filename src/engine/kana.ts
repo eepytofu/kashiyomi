@@ -1,10 +1,10 @@
-// Kana classification and conversion. Pure; no host imports.
+// Kana classification and conversion.
 
 const KATAKANA_START = 0x30a1;
 const KATAKANA_END = 0x30f6;
 const KATA_TO_HIRA_OFFSET = 0x60;
 
-/** Convert katakana to hiragana; everything else (incl. ー) passes through. */
+/** ー and anything that isn't kana pass through. */
 export function kataToHira(text: string): string {
   let out = "";
   for (const ch of text) {
@@ -19,7 +19,7 @@ export function kataToHira(text: string): string {
 const HIRAGANA_START = 0x3041;
 const HIRAGANA_END = 0x3096;
 
-/** Convert hiragana to katakana; everything else (incl. ー) passes through. */
+/** ー and anything that isn't kana pass through. */
 export function hiraToKata(text: string): string {
   let out = "";
   for (const ch of text) {
@@ -45,7 +45,9 @@ export function hasKana(text: string): boolean {
 }
 
 /**
- * Older and stylized Japanese writes okurigana and particles in katakana
+ * Older or stylized lyrics write okurigana in katakana (夜ニ紛レ), which the analyzer can't parse.
+ * Conversion is 1:1, so offsets still match the screen. Only whole lines with no hiragana count;
+ * otherwise the katakana is just vocabulary (ハイカラ).
  */
 export function usesKatakanaOkurigana(text: string): boolean {
   return HAN_CHAR.test(text) && KATAKANA_CHAR.test(text) && !HIRAGANA_CHAR.test(text);

@@ -1,4 +1,6 @@
-// Aligns a token's kana reading onto its surface so ruby lands only over the
+// Puts a token's reading over its kanji only (照らさ, read てらさ, puts て over 照), using the kana in
+// the word as anchors. If the split is ambiguous, one ruby covers the whole word instead of a
+// guess.
 
 import { HAN_CHAR, KANA_ONLY, kataToHira } from "./kana.ts";
 
@@ -52,7 +54,6 @@ function matchRuns(
   return match ? match.slice(1) : undefined;
 }
 
-/** Compute furigana segments for one analyzed token. */
 export function alignFurigana(surface: string, readingKana: string): FuriganaSegment[] {
   if (surface === "" || readingKana === "" || !KANA_ONLY.test(readingKana)) return [];
   const reading = kataToHira(readingKana);

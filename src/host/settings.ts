@@ -29,7 +29,8 @@ export type Settings = {
   useZhFont: boolean;
   zhFontStack: string;
   /**
-   * Font for reading rows (romaji, pinyin) and for translation rows carrying no
+   * Font for reading rows (romaji, pinyin) and Latin translation rows, so the same romaji doesn't
+   * switch faces between lines of a bilingual song.
    */
   useRowFont: boolean;
   rowFontStack: string;
@@ -79,8 +80,8 @@ const DEFAULTS: Settings = {
   jpFontStack: DEFAULT_JP_FONT_STACK,
   useZhFont: false,
   zhFontStack: DEFAULT_ZH_FONT_STACK,
-  // Latin, so the Japanese stack is a starting point rather than a claim about
-  // the text; a mainland user can point it at the Chinese one.
+  // Reading rows are Latin, so the Japanese font stack is only a starting point; a Chinese user
+  // can switch it to the Chinese one.
   useRowFont: true,
   rowFontStack: DEFAULT_JP_FONT_STACK,
   aiAutoTranslate: false,

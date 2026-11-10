@@ -1,4 +1,4 @@
-// Punctuation for romanized output. Pure; no host imports.
+// Punctuation for romanized output.
 
 const CJK_TO_LATIN = new Map([
   ["，", ","],
@@ -59,9 +59,7 @@ export function toLatinPunctuation(text: string): string {
   return spaceMarks(mapMarks(text)).trim();
 }
 
-/**
- * The same, over romaji segments. The renderer draws authored readings from
- */
+/** Same fix over romaji segments, so the coloured line and the plain line agree on spacing. */
 export function latinizeSegments<T extends { text: string }>(segments: readonly T[]): T[] {
   const out = segments.map((segment) => ({ ...segment, text: spaceMarks(mapMarks(segment.text)) }));
   for (let i = 0; i < out.length - 1; i++) {
@@ -77,7 +75,8 @@ export function latinizeSegments<T extends { text: string }>(segments: readonly 
     } else if (last === " " || last === "\t") {
       // A space ending one segment and another starting the next join into a
       // double space that neither segment's own pass can see, because each is
-      // collapsed on its own. With reading hints off this is the normal case:
+      // collapsed on its own. Happens whenever hints are off: 天（そら） is blanked,
+      // so the romaji reads "ten  sora  wa".
       next.text = next.text.replace(/^[ \t]+/u, "");
     }
   }

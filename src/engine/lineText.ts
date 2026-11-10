@@ -25,11 +25,14 @@ export function prepareJapaneseLine(
   source: string,
   options: LineTextOptions,
 ): PreparedJapaneseLine {
-  // **Repair always happens for analysis; the setting only chooses what is
+  // Repair always runs for analysis; the setting only picks what's shown. Otherwise turning it
+  // off hands the analyzer 梦见てる and the line loses its furigana. It's 1:1, so offsets still
+  // line up.
   const repaired = repairJapaneseHan(source);
   const shown = options.hanRepair ? repaired : source;
 
-  // With hints on, the annotation is consumed: it leaves the display and
+  // Hints on: the bracketed reading leaves the line and becomes the furigana. Hints off: the
+  // line stays exactly as NetEase serves it.
   const projection = projectReadingHints(shown);
   const displayText = options.readingHints ? projection.displayText : shown;
   const hints = options.readingHints ? projection.hints : [];
@@ -40,7 +43,8 @@ export function prepareJapaneseLine(
   const analysed = projectReadingHints(repaired);
   const analysisShown = options.readingHints ? analysed.displayText : repaired;
 
-  // Either way the *analyzer* must not see the brackets. SudachiDict contains
+  // Either way the analyzer must not see the brackets: Sudachi has 天（そら） as one entry read テン.
+  // Blanking keeps the length, so offsets still match.
   const unbracketed = options.readingHints ? analysisShown : maskHintBrackets(analysisShown);
 
   // Katakana-okurigana lines (夜ニ紛レ) are analyzed as hiragana; the conversion

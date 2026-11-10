@@ -1,10 +1,10 @@
 // Steady-state cost of the pure engine, per lyric line.
 //
-// This is the baseline half of the Stage 2 benchmark: everything measurable
-// without NCM. The other half — the once-a-second MutationObserver scan, DOM
-// write cost, first-annotation latency — needs a live player and is not
-// simulated here, because a simulation of NCM's DOM would measure our guess
-// about NCM rather than NCM.
+// This is the engine-only benchmark: everything measurable without NCM.
+// The live-player benchmark covers the once-a-second MutationObserver scan,
+// DOM write cost, and first-annotation latency. Those are not simulated here,
+// because a simulation of NCM's DOM would measure our guess about NCM rather
+// than NCM.
 //
 // Budgets are set in BUDGETS below and were written before the first run. A
 // number with no threshold is a number nobody acts on.
@@ -24,16 +24,8 @@ import { execFileSync } from "node:child_process";
 registerCompleteDict(CompleteDict);
 
 /**
- * Per line, in milliseconds. The reasoning, since a threshold nobody can
- * justify gets raised the first time it fails:
- *
- * A song is 60-90 lines. The whole engine pass runs on a track change and
- * again on every re-annotate, and the user is staring at the lyrics page while
- * it happens. 1ms/line puts a 90-line song at 90ms, which is under the ~100ms
- * that reads as instant. That is the bar for anything running per line.
- *
- * The document-level passes run once per song, not per line, so they are
- * budgeted against the whole song rather than divided.
+ * Per line, in milliseconds. 1ms/line keeps a 90-line song under ~100ms, which still feels
+ * instant. Document-level passes are budgeted against the whole song.
  */
 const BUDGETS = {
   "cjk: document context": 5,
@@ -131,7 +123,7 @@ function powerState() {
       { encoding: "utf8", timeout: 10000 },
     ).trim();
     if (out === "") return "desktop (no battery)";
-    // 1 = discharging, 2 = on AC. Anything else is a charging//low state.
+    // 1 = discharging, 2 = on AC. Anything else is charging or low.
     return out.startsWith("2") ? "AC power" : out.startsWith("1") ? "ON BATTERY" : `battery status ${out}`;
   } catch {
     return "unknown";

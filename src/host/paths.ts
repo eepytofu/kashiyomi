@@ -1,5 +1,5 @@
 // Locates the plugin folder and the large on-disk assets. During development
-// a dev-paths.json in the plugin folder points at the checkout so the 360MB
+// a dev-paths.json in the plugin folder points at the checkout so the
 // dictionary is not copied on every install.
 
 import { log } from "./log.ts";
@@ -34,7 +34,8 @@ export async function resolveAssetPaths(): Promise<AssetPaths | undefined> {
     log.warn("could not determine plugin path");
     return undefined;
   }
-  // **The dictionary lives outside the plugin folder, and that is not a
+  // The dictionary lives in BetterNCM's data folder on purpose: plugins_runtime is rebuilt from
+  // the .plugin zip on every NCM start, so anything stored in the plugin folder is lost.
   const dataDir = `${await betterncm.app.getDataPath()}/kashiyomi`.replace(/\\/gu, "/");
   const defaults: AssetPaths = {
     dictDir: dataDir,

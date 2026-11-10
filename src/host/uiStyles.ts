@@ -75,7 +75,6 @@ export const SHARED_CSS = `
 }
 `;
 
-/** Put the shared sheet in the document once. */
 export function ensureSharedStyles(): void {
   if (document.getElementById("kashiyomi-ui-css")) return;
   const style = document.createElement("style");

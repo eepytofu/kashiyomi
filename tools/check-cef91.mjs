@@ -4,15 +4,10 @@
 //
 // NCM is CEF 91 (Chromium 91). The JS side of that constraint never bites,
 // because `tsc` knows the lib target and rejects `Array.at` and `Object.hasOwn`
-// before anyone runs anything. **CSS has no such gate**: an unsupported
+// before anyone runs anything. CSS has no such gate: an unsupported
 // property is not an error, it is a declaration the engine drops, so the page
-// renders subtly wrong and everything passes.
-//
-// That gap has cost the same mistake twice, both times a form control styled
-// with `accent-color` (Chromium 93): once on the furigana size slider, then
-// again on the setup dialog's radios, *after* the constraint was already
-// written down in the project's own environment notes. A list nobody consults
-// while writing CSS is not a control. This is.
+// renders subtly wrong and everything passes. `accent-color` (Chromium 93) is
+// the case that would slip through.
 //
 // Scanning source rather than the bundle, because the point is to name the file
 // and line. Comments are stripped first: several of these properties are

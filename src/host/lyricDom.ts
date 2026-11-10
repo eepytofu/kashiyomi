@@ -52,7 +52,9 @@ export function renderedText(el: HTMLElement): string {
 }
 
 /**
- * The lyric text as NCM provided it. For an element we already annotated,
+ * The lyric text as NetEase provided it. For a line we already annotated, that's the remembered
+ * source, because reading repaired characters back could permanently change how the line is
+ * classified.
  */
 export function sourceText(el: HTMLElement): string {
   const rendered = renderedText(el);

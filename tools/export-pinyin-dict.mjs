@@ -1,5 +1,5 @@
 // Exports the complete pinyin dictionary to assets/pinyin/complete.json so
-// the plugin can load it from disk at runtime instead of bundling ~10MB.
+// the plugin can load it from disk at runtime instead of bundling it.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import CompleteDict from "@pinyin-pro/data/complete";

@@ -1,6 +1,6 @@
 // Han character form analysis. The same word can be written with Japanese,
 // simplified Chinese or traditional Chinese glyph forms, and which forms a
-// line uses is evidence about its language. Pure; no host imports.
+// line uses is evidence about its language.
 
 // The full preset also bundles every reverse and regional conversion. Kashiyomi
 // only ever converts from simplified Chinese, so the cn2t build preserves the
@@ -10,7 +10,6 @@ import * as OpenCC from "opencc-js/cn2t";
 let toJapaneseForms: ((text: string) => string) | undefined;
 let toTraditionalForms: ((text: string) => string) | undefined;
 
-/** Convert Chinese glyph forms to their Japanese equivalents. */
 export function toJapaneseGlyphs(text: string): string {
   toJapaneseForms ??= OpenCC.Converter({ from: "cn", to: "jp" });
   return toJapaneseForms(text);
@@ -44,7 +43,8 @@ export function hasChineseOnlyGlyphs(line: string): boolean {
  * traditional Chinese (戦 against 战 and 戰), plus kokuji, which Chinese does
  * not use at all.
  */
-// Audited against OpenCC on 2026-08-03 rather than trusted as typed. An entry
+// Audited against OpenCC on 2026-08-03: an entry belongs here only if Chinese
+// writes it differently in both simplified and traditional.
 // 芸, 腺, and 弁 are absent on purpose. Each is an ordinary Chinese word too
 // (芸芸, 腺体, 弁言), so none of them can decide a kana-free line by itself.
 const JAPANESE_ONLY_KANJI = new Set([

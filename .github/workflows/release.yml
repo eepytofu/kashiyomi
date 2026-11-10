@@ -1,9 +1,7 @@
 # Builds the shipped artefacts on a tag.
 #
-# This exists because the plugin store requires a native plugin's binary to be
-# compiled by GitHub Actions rather than uploaded from a developer machine.
-# `check.yml` runs cargo on ubuntu, which cannot produce a Windows cdylib, so
-# nothing there satisfies that rule.
+# The store wants the shipped DLL built by Actions, so this is the workflow
+# that produces it.
 #
 # Deliberately stops at verified artefacts. The runtime Sudachi dictionary is
 # downloaded separately and must never enter the plugin package.

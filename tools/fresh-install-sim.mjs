@@ -7,51 +7,22 @@
 //
 // The first-run experience is unreachable on a development machine, because
 // development machines are exactly the ones that already have a dictionary.
-// Every check of it so far has been a probe that reads the DOM and restores
-// itself, which proves the code runs but does not let anyone *use* the thing.
 //
-// **Nothing is deleted.** The real dictionaries stay where they are; only the
-// pointer moves. `dev-paths.json` is redirected to an empty directory, *every*
-// setting is cleared, and both are written to a backup file first. `off`
-// restores from that backup.
+// Nothing is deleted. The real dictionaries stay where they are; only the
+// pointer moves. `off` restores from a backup of the pointer and the settings.
 //
-// The whole settings blob is snapshotted rather than a named list of keys. The
-// list version silently rotted: it still named `dictVersions` and
-// `dictPreferredEdition` months after both were deleted, and it never learned
-// about `dictCheckedAt`, so a "fresh" install would have started out already
-// throttled against checking for updates. A snapshot cannot go stale, and
-// clearing everything is also what "new install" actually means — the API key,
-// the font stack and the toggles are all part of the experience being tested.
+// NCM is fully restarted, not reloaded. backend.dll lives in the NCM process
+// rather than the page, so a reload leaves the dictionary still mapped.
 //
-// A download started while this is on is real, and lands in the sandbox
-// directory rather than next to the real dictionaries. That is the point: it
-// exercises fetch, verify, extract, swap and load end to end without putting a
-// development checkout's own dictionary at risk.
-//
-// **NCM is fully restarted, not reloaded.** backend.dll lives in the NCM
-// process rather than the page, so a `Page.reload` leaves the dictionary still
-// memory-mapped from before: the JS correctly reports nothing installed while
-// the analyzer goes on annotating from the copy it already has. Every lyric-side
-// behaviour of a machine with no dictionary was therefore untestable, including
-// the missing-dictionary notice row. Only quitting the process unloads it.
-//
-// **Restart first, write settings second.** Chromium persists localStorage to
-// leveldb asynchronously, so a write followed by `taskkill /F` is simply lost:
-// clearing the settings and then killing NCM left the *old* values on disk, and
-// the "fresh" install came back still holding the answer the user had given the
-// dialog before. Ordering fixes it for good, where a sleep long enough to
-// out-wait a flush would only fail intermittently.
+// Restart first, write settings second. Chromium persists localStorage late,
+// so a write followed by killing the process is simply lost.
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 
 const PLUGIN = "C:/betterncm/plugins_dev/Kashiyomi";
 const PATHS = `${PLUGIN}/dev-paths.json`;
-// **Outside the plugin directory, deliberately.** `npm run dev-install` starts
-// with `rm(target, { recursive: true })`, so a backup kept beside the plugin is
-// destroyed by the next install — which happened, taking the only copy of the
-// real settings with it. Nothing in `C:/betterncm` itself is touched by an
-// install.
+// Outside the plugin directory: dev-install wipes it.
 const BACKUP = "C:/betterncm/kashiyomi-fresh-sim-backup.json";
 const SANDBOX = "C:/betterncm/kashiyomi-fresh-sim";
 const SETTINGS_KEY = "kashiyomi:settings";

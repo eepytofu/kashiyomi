@@ -24,7 +24,9 @@ export function resetTranslation(): void {
 
 function attachTranslationRows(originals: readonly OriginalLine[]): void {
   if (txByText.size === 0) return;
-  // The row sits inside the lyric <p>, so without a lang of its own it inherits
+  // The row sits inside the lyric <p>, so without its own lang it inherits the lyric's script
+  // (a Chinese translation would appear in a Japanese font). Tag from what came back; the
+  // target setting is only a fallback.
   const targetFallback = targetLangScript(getSettings().aiTargetLang);
   for (const { el, text } of originals) {
     const translated = txByText.get(text);

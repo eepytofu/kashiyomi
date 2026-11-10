@@ -1,6 +1,6 @@
 // Lyric files usually open with credit lines (作詞: …, 编曲：…, Vocal: …).
 // They are not lyrics: annotating them adds noise and translating them wastes
-// a request, so they are detected and left alone. Pure; no host imports.
+// a request, so they are detected and left alone.
 
 import { hasKana } from "./kana.ts";
 
@@ -93,11 +93,13 @@ function insideRoleMorpheme(chars: readonly string[], index: number): boolean {
 }
 
 /**
- * Two thirds, and it is derived rather than tuned: it is exactly the ratio of
+ * Two thirds, taken from 录音室 (录音 + 室). High on purpose: a missed label is still caught by the
+ * credit run, but a wrong match drops a sung line.
  */
 const ROLE_COVER_MIN = 2 / 3;
 
-// A short label, optionally numbered, followed by a colon and a value. The
+// Only a cheap prefilter; every part still has to be a known role. Loose enough for "Lyrics &
+// Music & Arrangement:".
 const CREDIT_LINE =
   /^\s*(?:\d{1,3}\s*[.．、)]\s*)?([\p{L}\p{N}][\p{L}\p{N}\s&/・·,，、-]{0,40}?)\s*[:：]\s*(\S.*)$/u;
 
@@ -178,6 +180,7 @@ export function hasCreditShape(line: string): boolean {
 const CREDIT_SHAPE_MAX_LABEL = 20;
 
 /**
- * A role label is a noun phrase. These characters belong to sentences, so a
+ * A role label is a noun phrase, so a "label" with one of these is a lyric that has a colon
+ * (答案是：我不知道). Keep it small and free of characters from real roles (和声, 制作人).
  */
 const SENTENCE_CHARS = new Set([..."是不我你他她們们的了吗嗎呢吧很麼么怎"]);

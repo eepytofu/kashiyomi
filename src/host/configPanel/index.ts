@@ -39,10 +39,7 @@ export function buildConfigPanel(): HTMLElement {
 }
 
 
-/**
- * The tabs, in reading order. Labels reuse the section titles that were already
- * there, so the strip introduced no new strings.
- */
+/** The tabs, in reading order. */
 const TABS = [
   { key: "japanese", title: "sectionJapanese" },
   { key: "chinese", title: "sectionChinese" },
@@ -53,7 +50,10 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-/** Module-scoped, not a local. */
+/**
+ * Module-scoped so a rebuild (provider change, Re-annotate) keeps the current tab. Not saved:
+ * NCM's own settings always open on the first tab.
+ */
 let activeTab: TabKey = "japanese";
 
 function render(root: HTMLElement, restoreTab?: TabKey): void {
@@ -87,7 +87,8 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   needsDictionary.className = "kc-needs-dict";
   needsDictionary.textContent = t("dictNeededForThese");
 
-  // Rows in reading order, not gating order. The notice says "greyed settings",
+  // Rows in reading order, not gating order. The notice says "greyed settings" rather than "the
+  // rows below", so kanji repair (never greyed) can sit among them.
   const { toggle: furiganaRow, dependents: furiganaSize } = revealWhile(
     jp,
     "furigana",
@@ -110,10 +111,10 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
     jp.appendChild(rowEl);
   }
 
-  // Exactly the settings that do nothing without a dictionary. Kanji repair is
+  // Settings that do nothing without a dictionary. Kanji repair isn't in this list (OpenCC is
+  // bundled); reading hints are, because there's no ruby to put them in.
   const gated = [furiganaRow, ...furiganaSize, romajiRow, hintsRow, overrides];
-  // Directly under the dictionary row, which is the thing it is about, and a
-  // fixed position now that it no longer has to sit above its subjects.
+  // Right under the dictionary row, which it's about.
   gateOnDictionary(gated, needsDictionary, jp, furiganaRow);
   left.appendChild(jp);
 
@@ -124,9 +125,7 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   zh.appendChild(toggleRow("pinyinJoinWords", t("groupWords"), t("groupWordsDesc"), refreshPreview));
   left.appendChild(zh);
 
-  // Typography in one place. Six rows used to sit across three sections, and the
-  // reading-row font had to live in Advanced with a comment explaining it
-  // belonged to neither language — the per-feature grouping failing out loud.
+  // All font rows live in one section.
   left.appendChild(tabAnchor("fonts", t("sectionFonts")));
   const fonts = card();
   // `triggersRescan: false` throughout: a font change is styling, and restyling
@@ -251,7 +250,8 @@ function gateOnDictionary(
 ): void {
   const paint = (): void => {
     const absent = !dictionaryAvailable();
-    // Inserted and removed, never hidden. `.kc-row + .kc-row` draws the divider
+    // Insert and remove, never hide: a hidden node still breaks the `.kc-row + .kc-row`
+    // divider. Check `parentNode`, not `isConnected`, because the panel is built detached.
     const inCard = notice.parentNode !== null;
     if (absent && !inCard) card.insertBefore(notice, before);
     else if (!absent && inCard) notice.remove();
@@ -278,14 +278,11 @@ function followMissingDictionary(row: HTMLElement, card: HTMLElement): void {
   onPanelTeardown(onDictionaryChange(paint));
 }
 
-/**
- * NCM's own settings navigation: a horizontal strip, active tab underlined,
- * only that tab's content below.
- */
 /** A section heading the tab strip can scroll to and highlight. */
 function tabAnchor(key: TabKey, label: string): HTMLElement {
   const el = sectionTitle(label);
-  // Deliberately not `data-kc-tab`: that is the strip's own buttons. Sharing one
+  // Not `data-kc-tab`: the tab buttons use that, and sharing it made tab clicks find a button
+  // instead of the heading.
   el.setAttribute("data-kc-anchor", key);
   return el;
 }
@@ -336,7 +333,8 @@ function linkTabsToScroll(root: HTMLElement, restoreTab?: TabKey): void {
   };
 
   const current = (): string | null => {
-    // The last section is short, so the container runs out of scroll while its
+    // The last section is too short to scroll up to the strip, so at the very bottom it counts
+    // as current.
     const last = anchors[anchors.length - 1];
     if (last && atBottom()) return last.getAttribute("data-kc-anchor");
 
@@ -478,7 +476,7 @@ function buildTabStrip(root: HTMLElement): HTMLElement {
 function buildLangToggle(root: HTMLElement): HTMLElement {
   const wrap = document.createElement("span");
   wrap.className = "kc-lang";
-  // Sitting in the status bar with no label, this control does not say what it
+  // No label in the status bar, so the hover text says what it changes.
   wrap.title = t("panelLanguageDesc");
   const current = panelLang();
   const options: [PanelLang, string][] = [

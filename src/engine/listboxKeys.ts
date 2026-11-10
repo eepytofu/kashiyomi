@@ -1,6 +1,6 @@
 // Keyboard behaviour for the settings panel's dropdown, without a DOM.
 
-/** Keys that move the highlight. Anything else is not this module's business. */
+/** Keys that move the highlight. */
 export type MoveKey = "ArrowUp" | "ArrowDown" | "Home" | "End" | "PageUp" | "PageDown";
 
 /** How far Page Up/Down jumps, matching roughly a screenful of the popup. */
@@ -17,7 +17,6 @@ export function isMoveKey(key: string): key is MoveKey {
   );
 }
 
-/** Where a movement key lands. */
 export function nextIndex(current: number, key: MoveKey, count: number): number {
   if (count <= 0) return -1;
   const last = count - 1;
@@ -64,5 +63,4 @@ export function typeAheadIndex(
   return -1;
 }
 
-/** How long a type-ahead buffer survives between keystrokes. */
 export const TYPE_AHEAD_RESET_MS = 700;

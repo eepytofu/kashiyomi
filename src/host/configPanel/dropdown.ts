@@ -91,9 +91,8 @@ export function dropdown(config: {
 
   const place = (): void => {
     const rect = trigger.getBoundingClientRect();
-    // Measured, not guessed at: ask the menu how tall it wants to be, then
-    // decide which side has room. Reads a rect while hidden is not enough, so
-    // this runs after it is shown.
+    // Measure, then pick the side with room. A hidden menu measures 0, so this runs after it's
+    // shown.
     const height = menu.offsetHeight;
     const below = window.innerHeight - rect.bottom;
     const above = rect.top;
@@ -110,7 +109,8 @@ export function dropdown(config: {
     }
   };
 
-  // Follow the trigger rather than closing on scroll. A fixed popup does not
+  // Follow the trigger on scroll instead of closing; this page is all scrolling. Capture phase
+  // because BetterNCM owns the scroller.
   const reposition = (): void => {
     if (open) place();
   };

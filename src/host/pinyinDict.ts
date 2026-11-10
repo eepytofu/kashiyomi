@@ -1,5 +1,5 @@
-// Lazy loader for the complete pinyin dictionary. The dictionary is a ~10MB
-// JSON exported from @pinyin-pro/data at build time; it stays out of the main
+// Lazy loader for the complete pinyin dictionary. The dictionary is a JSON
+// exported from @pinyin-pro/data at build time; it stays out of the main
 // bundle and is read from disk only when a Chinese line first appears.
 
 import { isCompleteDictRegistered, registerCompleteDict } from "../engine/pinyin.ts";

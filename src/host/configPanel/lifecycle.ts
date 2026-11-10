@@ -7,7 +7,6 @@ export function onPanelTeardown(dispose: () => void): void {
   disposers.push(dispose);
 }
 
-/** Run every registered teardown and empty the list. */
 export function teardownPanel(): void {
   for (const dispose of disposers.splice(0)) {
     try {

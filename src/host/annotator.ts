@@ -60,7 +60,6 @@ export function startAnnotator(paths: AssetPaths): void {
   log.info("annotator started");
 }
 
-/** Drop our annotations and analyze every line again. */
 export function rescan(): void {
   clearAnnotations();
   scheduleScan();
@@ -93,7 +92,8 @@ async function scan(): Promise<void> {
   // signals are document-level.
   const scanned: (ClassifiableLine & { el: HTMLElement })[] = [];
   for (const el of elements) {
-    // NCM renders the translation (译) and its own romanization (音) as
+    // 译 and 音 rows aren't the lyric, but Chinese ones still get lang=zh so the Chinese font
+    // reaches them.
     if (!isOriginalLyricElement(el)) {
       const siblingText = (el.textContent ?? "").trim();
       if (hasHan(siblingText) && !hasKana(siblingText)) el.setAttribute("lang", "zh");
@@ -267,10 +267,12 @@ function annotateJapanese(
   }
   if (pendingAnalysis.length === 0) return;
 
-  // Say it before asking the analyzer, because the analyzer cannot say it. The
+  // Check that a dictionary is installed before asking the analyzer: with none, analyze reports
+  // "pending" forever and the notice never shows.
   if (!dictionaryAvailable()) {
     for (const { line } of pendingAnalysis) {
-      // Kanji repair still applies. It is a character-by-character glyph map
+      // Kanji repair needs no dictionary, so still apply it. Hints stay in the line: with no
+      // ruby to move them into, the author's reading would just disappear.
       const repaired = prepareJapaneseLine(line.original, {
         hanRepair: settings.hanRepair,
         readingHints: false,
@@ -283,7 +285,8 @@ function annotateJapanese(
       );
       markAnnotated(line.el, line.original, repaired);
     }
-    // **After the loop, never before it.** `renderJapaneseLine` opens with
+    // After the loop: `renderJapaneseLine` clears the element, so a notice added earlier would
+    // be wiped.
     const first = pendingAnalysis[0];
     if (first && settings.lyricDictNotice) renderNoticeRow(first.line.el, t("dictNoticeMissing"));
     return;
@@ -304,22 +307,22 @@ function annotateJapanese(
   }
   if (result.kind === "unavailable") {
     log.warn("native analyzer unavailable", result.error ?? "");
-    // A dictionary is on disk and the backend still could not serve it: a
+    // A dictionary is on disk but the backend can't serve it. Stay quiet on the page instead of
+    // blaming a dictionary that's there.
     for (const { line } of pendingAnalysis) {
       markAnnotated(line.el, line.original);
     }
     return;
   }
   log.debug(`analyzed ${pendingAnalysis.length} lines (${lines.length - pendingAnalysis.length} cached)`);
-  // Parsed once per batch rather than per line: it is the same settings string
-  // for all of them, and re-parsing it 65 times a scan would be pure waste.
+  // Parsed once per batch; it's the same string for every line.
   const overrides = parseReadingOverrides(settings.readingOverrides);
   for (let i = 0; i < pendingAnalysis.length; i++) {
     const { line, displayText, analysisText, hints } = pendingAnalysis[i]!;
     const raw = result.lines[i] ?? [];
-    // Two layers, and the order is the point. JMdict only fills readings the
+    // JMdict only fills blanks, then the user's list overrides everything. Authored hints still
+    // win later, in annotateJapaneseLine.
     const filled = jmdict ? applyJmdictReadings(raw, jmdict) : raw;
-    // Corrections before the user's own list, so an override always wins.
     const corrected = applyHeteronymDefaults(filled);
     const tokens = applyReadingOverrides(corrected, overrides);
     try {
@@ -346,7 +349,7 @@ function applyAnnotation(
     furigana: settings.furigana,
     romaji: settings.romaji,
   });
-  // renderedText(el) now recovers displayText, so that is the marker; the
-  // untouched source is kept separately for routing on later scans.
+  // renderedText(el) recovers displayText, so mark with that; the source is kept for routing on
+  // later scans.
   markAnnotated(line.el, line.original, displayText);
 }

@@ -1,4 +1,5 @@
-// Per-line CJK routing: decide whether a lyric line should get Japanese
+// Per-line CJK routing: Japanese readings, pinyin, or nothing. Han-only lines are ambiguous, so
+// the song's context helps; a line that itself looks Chinese still wins.
 
 import { hasChineseOnlyGlyphs, hasJapaneseOnlyGlyphs } from "./hanForms.ts";
 import { projectReadingHints } from "./hints.ts";
@@ -35,7 +36,8 @@ const CHINESE_MARKERS = new Set(
   [..."的是你她们們这這么麼怎吗嗎呢吧让讓给说說个咱您哪嘛很什也"],
 );
 
-// Dropped on 2026-08-04: 給. It is the traditional form of 给, and it is also
+// Dropped 給: it's also everyday Japanese (給料, 供給), and NetEase serves simplified 给 anyway.
+// Re-add only if a captured song uses 給 as the verb.
 
 // Chinese word patterns whose characters are individually ambiguous but whose
 // pairing is not.
@@ -48,10 +50,13 @@ const CHINESE_BIGRAMS = [
   "起來", "出来", "下去", "过去", "现在",
 ];
 
-// Dropped on 2026-08-03: 時候, 過去, 現在, 出來. Each is a traditional form that
+// Dropped 時候/過去/現在/出來: each is also a normal Japanese word, and NetEase serves the simplified
+// forms, which stay.
 
 /**
- * Japanese lyric lines almost always carry kana, because particles and
+ * Japanese lines almost always have kana, so this many kana-free Han characters in a row is likely
+ * Chinese. Only used once the song already looks bilingual: a Japanese song can still contain
+ * 天上天下唯我独尊.
  */
 const HAN_RUN_CHINESE_LENGTH = 5;
 
@@ -92,14 +97,16 @@ function hasChineseVocabulary(rawLine: string): boolean {
 }
 
 /**
- * Positive evidence that a kana-free line is Chinese. Glyph forms are checked
+ * Positive evidence that a kana-free line is Chinese. Glyph forms catch literary lines with no
+ * function words. Vocabulary catches Chinese typed with Japanese forms (継続 for 继续).
  */
 function looksChinese(line: string): boolean {
   return hasChineseVocabulary(line) || hasChineseOnlyGlyphs(line);
 }
 
 /**
- * Classify the whole lyric document. A couple of kana lines mark the song as
+ * Classify the whole song. Chinese needs at least twice as many Han-only lines as kana lines, so a
+ * small Japanese island can't flip it.
  */
 export function resolveDocumentBranch(lines: readonly string[]): CjkDocumentBranch {
   return resolveDocumentContext(lines).branch;
@@ -121,7 +128,8 @@ export function resolveDocumentContext(
   }
 
   // Evidence of a *second language* is counted over distinct lines instead. A
-  // chorus line repeated four times is one piece of evidence, not four:
+  // chorus line repeated four times is one piece of evidence, not four.
+  // Counting repeats let 千本桜's chorus make the song look bilingual.
   let distinctKanaLines = 0;
   let longHanOnlyLines = 0;
   let chineseEvidenceLines = 0;
@@ -151,14 +159,19 @@ export function resolveDocumentContext(
   else if (kanaLines >= 1) branch = "japanese";
   else branch = "chinese";
 
-  // A second language has to actually show itself. Length is not evidence:
+  // A second language has to show itself. Missing Japanese spelling isn't proof of Chinese (千本桜
+  // is all four-kanji compounds), so require one line with real Chinese evidence plus a pattern
+  // of kana-free lines.
   const bilingual =
     distinctKanaLines >= 2 && chineseEvidenceLines >= 1 && longHanOnlyLines >= 2;
   const hasTranslations = translationStates.some((state) => state === "translated");
   return { branch, bilingual, hasTranslations };
 }
 
-/** Route one line, strongest evidence first: */
+/**
+ * Route one line, strongest evidence first. NetEase's translation (译) beats glyph guesses because
+ * it's the player's own call per line.
+ */
 export function resolveLineRoute(
   rawLine: string,
   doc: CjkDocumentBranch | CjkDocumentContext,
@@ -168,8 +181,8 @@ export function resolveLineRoute(
     typeof doc === "object" && doc !== null
       ? doc
       : { branch: doc, bilingual: false, hasTranslations: false };
-  // A parenthetical reading hint is markup, not a kana loan. 如果天(そら) is
-  // not one: a line-final kana paren with no real context around it is a chant.
+  // Accepted reading hints are markup, so their kana doesn't count. 如果天(そら) is rejected as a
+  // chant, so its kana does count.
   const line = textForScript(rawLine);
   const kana = hasKana(line);
   const han = hasHan(line);
@@ -180,7 +193,7 @@ export function resolveLineRoute(
   // or as much kana as Han is still a Japanese line.
   if (kana && han && context.branch === "chinese" && isEdgeKanaLoan(line)) return "mixed";
   if (kana) return "japanese";
-  // In a song the player is translating into Chinese, whether this line got a
+  // If NCM is translating this song, whether this line got a translation beats any glyph guess.
   if (context.hasTranslations && translation === "translated") return "japanese";
   if (context.hasTranslations && translation === "untranslated") return "chinese";
   if (looksChinese(line)) return "chinese";
