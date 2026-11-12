@@ -26,6 +26,9 @@ function token(
 
 // Readings as the exported asset holds them: hiragana, one per surface. Every
 // entry here was read out of the real asset rather than typed from memory.
+// 磊々 is from 千本桜's 磊々落々 反戦国家 (lineText.test.ts). 灯篭 is the
+// 桜花繚乱 word. 常世, 常磐, 秋桜, 走り抜ける are asset entries used as
+// constructed surfaces, not captures.
 const readings = jmdictReadings({
   磊々: "らいらい",
   常世: "とこよ",

@@ -9,6 +9,15 @@ import {
   translationCacheKey,
 } from "../src/engine/aiTranslation.ts";
 
+/**
+ * 导唱协力：小缘 and 出品：拜年纪 are credit lines from 白马过了离原,
+ * captured 2026-08-04 (see baima.test.ts). The two 桜花繚乱 lines and the
+ * title/artist pair are lyric-shaped and were analyzer-checked on 2026-08-06
+ * (japanese.test.ts) but are not a DOM capture in this repo: unverified, not
+ * fabricated. They stay because the prompt test only needs two short lines;
+ * they were not replaced, per AGENTS (check before deleting).
+ * Later tests in this file use constructed strings.
+ */
 test("prompt numbers every line and states the count", () => {
   const { system, user } = buildTranslationPrompt(
     ["灯篭の灯に照らされてゆく", "幸せな日々に消えてゆく"],

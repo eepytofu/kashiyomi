@@ -9,7 +9,10 @@ const REPAIR_OFF = { hanRepair: false, readingHints: true };
 test("display and analysis text are always the same length", () => {
   // The invariant the whole module exists to protect: every offset the
   // analyzer returns indexes the displayed text, so any transform here has to
-  // map one character to one. All four lines are captured lyrics.
+  // map one character to one. These five lines are captured lyrics:
+  // 今宵も天（そら）は　明るく from アマツキツネ (see hints.test.ts);
+  // 夜ニ紛レ, 千本桜 夜ニ紛レ, 語るも無駄な　自分の言葉, and 磊々落々 反戦国家
+  // from 千本桜 (analyzer-checked 2026-08-05, japanese.test.ts).
   for (const source of [
     "今宵も天（そら）は　明るく",
     "夜ニ紛レ",
@@ -100,6 +103,7 @@ test("furigana survives with kanji repair off", () => {
   // The setting chooses what is displayed, not whether the line can be read.
   // It used to gate both, so turning it off handed the analyzer 梦见てる — OOV,
   // no reading, no ruby — for a setting described as being about glyph forms.
+  // 梦见てる なにも见てない is 千本桜 as NetEase serves it (simplified 见).
   const opts = { hanRepair: false, readingHints: true };
   const prepared = prepareJapaneseLine("梦见てる なにも见てない", opts);
   assert.equal(prepared.displayText, "梦见てる なにも见てない", "display keeps what NetEase served");

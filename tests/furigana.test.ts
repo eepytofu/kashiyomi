@@ -2,6 +2,13 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { alignFurigana } from "../src/engine/furigana.ts";
 
+/**
+ * Surfaces in this file are constructed textbook forms (食べる, お願い,
+ * 東京, 子と子) or single words taken from longer fixtures elsewhere
+ * (照らさ / 灯篭 / 日々 from the 桜花繚乱 line in japanese.test.ts;
+ * 夢見て from the 千本桜 simplified line in lineText.test.ts; 紛レ from
+ * 千本桜's 夜ニ紛レ). They are not full-line captures.
+ */
 test("okurigana anchoring puts ruby only over kanji", () => {
   assert.deepEqual(alignFurigana("照らさ", "テラサ"), [
     { start: 0, end: 1, reading: "て" },

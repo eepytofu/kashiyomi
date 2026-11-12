@@ -9,6 +9,11 @@ import {
   usesKatakanaOkurigana,
 } from "../src/engine/kana.ts";
 
+// Classification and conversion tests. 夜ニ紛レ and 大胆不敵に ハイカラ革命
+// are from 千本桜; アマツキツネ is the captured song of that name.
+// 君ノ声モ届カナイヨ is lyric-shaped but not traced to a capture in this
+// repo: unverified, not fabricated. テラサ/ソラ/ラーメン and the mark
+// checks are constructed.
 test("katakana converts to hiragana", () => {
   assert.equal(kataToHira("テラサ"), "てらさ");
   assert.equal(kataToHira("ソラ"), "そら");

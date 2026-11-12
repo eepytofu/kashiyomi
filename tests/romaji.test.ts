@@ -2,6 +2,9 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { kanaToRomaji, tokenRomaji } from "../src/engine/romaji.ts";
 
+// Constructed textbook kana, including the particle specials (は/へ/を).
+// 灯篭 is the 桜花繚乱 word used elsewhere; そら appears as an authored
+// reading in the captured アマツキツネ line (lineText.test.ts).
 test("basic syllables", () => {
   assert.equal(kanaToRomaji("そら"), "sora");
   assert.equal(kanaToRomaji("あかり"), "akari");

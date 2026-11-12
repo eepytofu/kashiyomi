@@ -2,6 +2,13 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { repairJapaneseHan } from "../src/engine/hanRepair.ts";
 
+/**
+ * 梦见ては is the README's example of a Japanese lyric stored in simplified
+ * forms (see also lineText.test.ts; 千本桜 is served this way). 灯篭の灯に照らされてゆく
+ * is the analyzer-checked 桜花繚乱 line, unverified as a capture.
+ * 无常の风, 愿いが叶う, 梦见葉っぱ, 头发の葉が, 皇后と太后, 芸術と缶と経験, and the
+ * kyūjitai samples are constructed to pin one repair rule each.
+ */
 test("repairs simplified glyphs in japanese lyrics", () => {
   assert.equal(repairJapaneseHan("梦见ては"), "夢見ては");
   assert.equal(repairJapaneseHan("无常の风"), "無常の風");

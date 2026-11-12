@@ -8,6 +8,10 @@ import type { AnalyzerToken } from "../src/engine/tokens.ts";
  * Sudachi gives ワタクシ for every bare 私 and ナン for every bare 何 — that is
  * the input this module exists to correct, so inventing gentler tokens would
  * be testing a situation that never occurs.
+ *
+ * 私 is cited from Bad Apple!! (twelve of twelve in the wider corpus, six
+ * in 27 lines of that song). The 何 cases and 空は are constructed around
+ * the analyzer's actual readings, not lyric captures.
  */
 function token(surface: string, readingKana: string, start = 0): AnalyzerToken {
   return {

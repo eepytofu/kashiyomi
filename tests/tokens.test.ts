@@ -19,6 +19,10 @@ function token(overrides: Partial<AnalyzerToken>): AnalyzerToken {
   };
 }
 
+// Constructed tilings. 天へ is the two-character stem of the captured
+// アマツキツネ line 今宵も天（そら）は　明るく; 夢見 is the repaired form
+// of the 千本桜 simplified 梦见 stem. The strings only need to be short
+// enough to pin offset and overlap checks.
 test("accepts a valid tiling", () => {
   assertAnalyzerTokens("天へ", [
     token({ surface: "天", start: 0, end: 1 }),

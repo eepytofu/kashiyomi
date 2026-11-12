@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { applyReadingOverrides, parseReadingOverrides } from "../src/engine/readingOverrides.ts";
 import type { AnalyzerToken } from "../src/engine/tokens.ts";
 
+// Override surfaces are constructed (春風, 常世, 風). 常世 is also a JMDict
+// asset entry in jmdictReadings.test.ts; neither is a lyric capture.
 function token(surface: string, readingKana: string): AnalyzerToken {
   return {
     surface,

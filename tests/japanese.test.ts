@@ -46,6 +46,7 @@ function token(
 test("furigana and romaji for a plain line", () => {
   // Tokens verified against the real analyzer, re-checked 2026-08-06 for the
   // second POS field:  analyze "灯篭の灯に照らされてゆく"
+  // Lyric-shaped, analyzer-checked here; not a DOM capture (unverified).
   // An earlier version read 灯 as ヒ, which Sudachi does not return here — it
   // reads アカリ — so the asserted romaji was for a tokenization the user
   // never gets. の and に are 格助詞 while て is 接続助詞, and only the last of
