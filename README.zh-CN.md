@@ -30,7 +30,21 @@
 
 项目仍处于早期开发阶段。目前在我测试的歌曲上可以正常使用，但日中混排判断和少见读音仍可能出错。
 
-目前没有打包发布版本。
+目前还没有打标签的发布版本。仓库可以按下文所述构建 `.plugin` 压缩包，该压缩包尚未在网易云音乐中做过安装测试。
+
+## 打包的插件
+
+GitHub Actions（`.github/workflows/release.yml`）会在推送 `v*` 标签或手动触发工作流时构建插件。在测试、类型检查、拼音和 JMdict 表导出、JavaScript 打包以及原生库编译之后，它会运行 `node tools/package.mjs`，生成 `dist/kashiyomi-<version>.plugin`。
+
+`.plugin` 文件是一个 zip。根目录下包含 `manifest.json`、`main.js` 和 `backend.dll`（插件清单按这些路径加载），以及 `LICENSE`、`THIRD_PARTY_NOTICES.md`，还有插件运行所需的 Sudachi、Pinyin Pro 和 JMdict 资源文件（共 11 个文件）。体积较大的日语 Sudachi 词典不在包内，而是在插件首次运行时下载，方式见上文。
+
+若要在本地打出同样的压缩包，先完成下文的源码构建步骤（不必运行 `npm run dev-install` 和 `npm run fetch-dict`，这两项只用于开发安装），然后执行：
+
+```powershell
+node tools/package.mjs --dll native/target/release/kashiyomi_backend.dll
+```
+
+这会按 `manifest.json` 中的版本号生成 `dist/kashiyomi-<version>.plugin`。可用 `--out PATH` 指定其他输出路径。发布工作流会先将 DLL 复制为 `dist/backend.dll`，再无参数运行 `node tools/package.mjs`，效果相同。
 
 ## 从源码构建并安装
 
@@ -82,6 +96,10 @@ cargo test
 - [InfLink-rs](https://github.com/apoint123/inflink-rs)，提供了 Rust 原生插件与 BetterNCM 对接的参考实现。
 - [Furigana-api-fixed](https://github.com/Hxjjxg/Furigana-api-fixed) 与 [MuttonString/Furigana](https://github.com/MuttonString/Furigana)，网易云歌词注音的先行项目。
 - 我的 [spicy-lyrics fork](https://github.com/eepytofu/spicy-lyrics)，其中包含这些功能的早期实现。
+
+## 安全
+
+如需报告漏洞，请参阅 [SECURITY.md](SECURITY.md)。
 
 ## 许可证
 

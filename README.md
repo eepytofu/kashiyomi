@@ -30,7 +30,21 @@ A [BetterNCM](https://github.com/std-microblock/BetterNCM) plugin that adds furi
 
 Early development. It works on the songs I test, but mixed-language routing and uncommon readings can still be wrong.
 
-There are no packaged releases yet.
+There is no tagged release yet. The repository can build a `.plugin` zip, as described below. That package has not been install-tested in NetEase Cloud Music.
+
+## Packaged plugin
+
+GitHub Actions (`.github/workflows/release.yml`) builds the plugin on a `v*` tag or a manual workflow dispatch. After tests, typecheck, the Pinyin and JMdict table exports, the JavaScript bundle, and the native library, it runs `node tools/package.mjs`, which writes `dist/kashiyomi-<version>.plugin`.
+
+The `.plugin` file is a zip. At the root are `manifest.json`, `main.js`, and `backend.dll`, which is where the manifest looks for them, plus `LICENSE`, `THIRD_PARTY_NOTICES.md`, and the Sudachi, Pinyin Pro, and JMdict asset files the plugin needs at runtime (eleven files in total). The large Japanese Sudachi dictionaries are not in the package; they are downloaded when the plugin first runs, as described above.
+
+To build the same zip locally, run the source build steps below except `npm run dev-install` and `npm run fetch-dict` (those are only for a development install), then:
+
+```powershell
+node tools/package.mjs --dll native/target/release/kashiyomi_backend.dll
+```
+
+That writes `dist/kashiyomi-<version>.plugin`, using the version in `manifest.json`. Pass `--out PATH` to choose a different output path. The release workflow copies the DLL to `dist/backend.dll` and runs `node tools/package.mjs` with no arguments, which is equivalent.
 
 ## Build and install from source
 
@@ -82,6 +96,10 @@ cargo test
 - [InfLink-rs](https://github.com/apoint123/inflink-rs) for showing how a Rust native plugin talks to BetterNCM.
 - [Furigana-api-fixed](https://github.com/Hxjjxg/Furigana-api-fixed) and [MuttonString/Furigana](https://github.com/MuttonString/Furigana) as prior work on annotating NCM lyrics.
 - My [spicy-lyrics fork](https://github.com/eepytofu/spicy-lyrics) for earlier versions of many of these features.
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
