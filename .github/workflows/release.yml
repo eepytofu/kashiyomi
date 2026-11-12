@@ -49,14 +49,12 @@ jobs:
       - shell: pwsh
         run: Copy-Item native/target/release/kashiyomi_backend.dll dist/backend.dll
 
+      # Zips exactly the shipped files, with main.js and backend.dll at the root
+      # where manifest.json expects them.
+      - run: node tools/package.mjs
+
       - uses: actions/upload-artifact@v7
         with:
           name: kashiyomi-windows
           if-no-files-found: error
-          path: |
-            dist/backend.dll
-            dist/main.js
-            manifest.json
-            assets/sudachi
-            assets/pinyin/complete.json
-            assets/jmdict/readings.json
+          path: dist/kashiyomi-*.plugin
