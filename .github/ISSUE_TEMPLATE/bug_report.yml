@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in Kashiyomi doesn't work as expected
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got. Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: song
+    attributes:
+      label: Song
+      description: NetEase link or title and artist, if it's about a specific song.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Kashiyomi, NetEase Cloud Music, and BetterNCM.
+      placeholder: Kashiyomi 0.1.0, NCM 3.1.x, BetterNCM 1.x
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Turn on Debug logging, reproduce the problem, then paste the relevant part of kashiyomi.log. Remove any API keys first.
+      render: text
