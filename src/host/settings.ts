@@ -72,7 +72,7 @@ const DEFAULTS: Settings = {
   hanRepair: true,
   readingHints: true,
   annotateCredits: false,
-  debug: true,
+  debug: false,
   dictSetupAnswered: false,
   furiganaSize: 50,
   lyricDictNotice: true,
