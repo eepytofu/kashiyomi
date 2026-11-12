@@ -43,6 +43,7 @@ function main() {
     [manifest.injects.Main[0].file, "dist/main.js"],
     [manifest.native_plugin, dll],
     ["LICENSE", "LICENSE"],
+    ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"],
     ["assets/sudachi/char.def", "assets/sudachi/char.def"],
     ["assets/sudachi/rewrite.def", "assets/sudachi/rewrite.def"],
     ["assets/sudachi/sudachi.json", "assets/sudachi/sudachi.json"],
