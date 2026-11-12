@@ -115,7 +115,17 @@ const COUNTED_PHRASE: Record<string, string> = {
   六日: "むいか", 七日: "なのか", 八日: "ようか", 九日: "ここのか", 十日: "とおか",
   十四日: "じゅうよっか", 二十日: "はつか", 二十四日: "にじゅうよっか",
   二十歳: "はたち", 一昨日: "おととい", 明後日: "あさって",
+  // Months and hours, and 四人, where 四/七/九 are not よん/なな/きゅう.
+  四人: "よにん",
+  四月: "しがつ", 七月: "しちがつ", 九月: "くがつ",
+  四時: "よじ", 七時: "しちじ", 九時: "くじ",
 };
+
+// 一日 is always ついたち here, not the duration reading いちにち. The table
+// exists for forms no rule can produce; いちにち is exactly what the rule
+// would already give. A lyric meaning 'a whole day' will get the calendar
+// reading — a known limitation, preferred over losing ついたち. Reviewed
+// 2026-11-13.
 
 /**
  * Sound changes a counter undergoes after a digit. The counter's own reading
@@ -129,6 +139,11 @@ const COUNTER_EUPHONY: Record<string, Record<string, string>> = {
   ばい: { 一: "いっぱい", 三: "さんばい", 六: "ろっぱい", 八: "はっぱい", 十: "じゅっぱい" },
   かい: { 一: "いっかい", 六: "ろっかい", 八: "はっかい", 十: "じゅっかい" },
   さつ: { 一: "いっさつ", 八: "はっさつ", 十: "じゅっさつ" },
+  // Same pattern as 本/匹, for counters the analyzer actually returns.
+  ふん: { 一: "いっぷん", 三: "さんぷん", 四: "よんぷん", 六: "ろっぷん", 八: "はっぷん", 十: "じゅっぷん" },
+  ぷん: { 一: "いっぷん", 三: "さんぷん", 四: "よんぷん", 六: "ろっぷん", 八: "はっぷん", 十: "じゅっぷん" },
+  こ: { 一: "いっこ", 六: "ろっこ", 八: "はっこ", 十: "じゅっこ" },
+  さい: { 一: "いっさい", 八: "はっさい", 十: "じゅっさい" },
 };
 
 /**

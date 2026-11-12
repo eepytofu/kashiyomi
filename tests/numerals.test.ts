@@ -29,6 +29,11 @@ test("counters assimilate against the digit in front", () => {
   assert.equal(readCountedPhrase("一", "匹", "ひき"), "いっぴき");
   assert.equal(readCountedPhrase("三", "匹", "ひき"), "さんびき");
   assert.equal(readCountedPhrase("六", "匹", "ひき"), "ろっぴき");
+  assert.equal(readCountedPhrase("一", "分", "ふん"), "いっぷん");
+  assert.equal(readCountedPhrase("三", "分", "ふん"), "さんぷん");
+  assert.equal(readCountedPhrase("六", "分", "ふん"), "ろっぷん");
+  assert.equal(readCountedPhrase("一", "個", "こ"), "いっこ");
+  assert.equal(readCountedPhrase("八", "歳", "さい"), "はっさい");
 });
 
 test("assimilation is driven by the last digit, not the whole number", () => {
@@ -47,6 +52,15 @@ test("irregular counted phrases come from the table", () => {
   assert.equal(readCountedPhrase("一", "人", "にん"), "ひとり");
   assert.equal(readCountedPhrase("二", "人", "にん"), "ふたり");
   assert.equal(readKnownPhrase("二十歳"), "はたち");
+  // 四/七/九 are よん/なな/きゅう by the digit table; these pairs are not.
+  assert.equal(readCountedPhrase("四", "人", "にん"), "よにん");
+  assert.equal(readCountedPhrase("4", "人", "にん"), "よにん");
+  assert.equal(readCountedPhrase("四", "月", "がつ"), "しがつ");
+  assert.equal(readCountedPhrase("七", "月", "がつ"), "しちがつ");
+  assert.equal(readCountedPhrase("九", "月", "がつ"), "くがつ");
+  assert.equal(readCountedPhrase("四", "時", "じ"), "よじ");
+  assert.equal(readCountedPhrase("七", "時", "じ"), "しちじ");
+  assert.equal(readCountedPhrase("九", "時", "じ"), "くじ");
 });
 
 test("arabic digits read the same way, halfwidth and fullwidth", () => {
