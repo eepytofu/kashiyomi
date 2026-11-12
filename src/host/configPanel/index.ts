@@ -144,6 +144,7 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   left.appendChild(tabAnchor("translation", t("sectionAi")));
   const ai = card();
   ai.appendChild(toggleRow("aiAutoTranslate", t("aiAuto"), t("aiAutoDesc"), resetTranslation));
+  ai.appendChild(toggleRow("aiSongContext", t("aiSongContext"), t("aiSongContextDesc"), resetTranslation));
 
   const baseUrlRow = textRow("aiBaseUrl", "aiBaseUrl", "aiBaseUrlDesc", {
     placeholder: "https://api.openai.com/v1",

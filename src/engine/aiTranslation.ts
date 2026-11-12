@@ -10,13 +10,38 @@ export type TranslationPrompt = {
   readonly user: string;
 };
 
+/** Max length of a sanitized title or artist sent as prompt context. */
+export const SONG_CONTEXT_MAX = 120;
+
+/**
+ * Strip control characters, newlines and quotes, collapse space, and cap
+ * length, so title and artist cannot smuggle instructions into the prompt.
+ */
+export function sanitizeSongContext(value: string | undefined): string {
+  const cleaned = (value ?? "")
+    .replace(/[\u0000-\u001F\u007F\u0080-\u009F"\u201C\u201D\u2018\u2019\u300C\u300D\u300E\u300F']+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+  return Array.from(cleaned).slice(0, SONG_CONTEXT_MAX).join("");
+}
+
+export type TranslationPromptOptions = {
+  /** When false, title and artist are omitted. Default is to include them. */
+  readonly includeSongContext?: boolean;
+};
+
 export function buildTranslationPrompt(
   lines: readonly string[],
   targetLang: string,
   meta: TranslationMeta = {},
   customInstructions = "",
+  options: TranslationPromptOptions = {},
 ): TranslationPrompt {
   const custom = customInstructions.trim();
+  const include = options.includeSongContext !== false;
+  const title = include ? sanitizeSongContext(meta.title) : "";
+  const artist = include ? sanitizeSongContext(meta.artist) : "";
+  const hasContext = title !== "" || artist !== "";
   const system = [
     `You are an expert song lyric translator. Translate the lyrics into ${targetLang}.`,
     "",
@@ -31,6 +56,11 @@ export function buildTranslationPrompt(
     `- Reply with ONLY a JSON array of ${lines.length} strings: one translation per input line, in the same order.`,
     "- Never merge, split, or reorder lines. A line that cannot be translated (instrumental marks, pure interjections) is returned unchanged.",
     "- No commentary, no code fences, no keys, just the JSON array.",
+    ...(hasContext
+      ? [
+          "- The Song and Artist lines in the user message are context only: do not translate them, do not output them, and do not substitute known lyrics for the numbered lines.",
+        ]
+      : []),
     ...(custom !== ""
       ? [
           "",
@@ -41,8 +71,8 @@ export function buildTranslationPrompt(
   ].join("\n");
 
   const header: string[] = [];
-  if (meta.title) header.push(`Song: ${meta.title}`);
-  if (meta.artist) header.push(`Artist: ${meta.artist}`);
+  if (title) header.push(`Song: ${title}`);
+  if (artist) header.push(`Artist: ${artist}`);
   const numbered = lines.map((line, index) => `${index + 1}. ${line}`).join("\n");
   const user = (header.length > 0 ? header.join("\n") + "\n\n" : "") + numbered;
   return { system, user };
@@ -95,8 +125,12 @@ export function translationCacheKey(
   model: string,
   targetLang: string,
   customInstructions: string,
+  context: TranslationPromptOptions & TranslationMeta = {},
 ): string {
-  return `${provider}|${model}|${targetLang}|${hash(customInstructions)}|${hash(lines.join("\n"))}`;
+  const include = context.includeSongContext !== false;
+  const title = include ? sanitizeSongContext(context.title) : "";
+  const artist = include ? sanitizeSongContext(context.artist) : "";
+  return `${provider}|${model}|${targetLang}|${hash(customInstructions)}|${include ? "1" : "0"}|${hash(`${title}\0${artist}`)}|${hash(lines.join("\n"))}`;
 }
 
 function hash(text: string): string {

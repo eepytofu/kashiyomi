@@ -150,6 +150,9 @@ const STRINGS = {
     readingOverridesDesc:
       "One per line, word=reading, e.g. 春風=はるかぜ. Overrides the dictionary; a reading written into the lyric still wins.",
     aiCustomPromptDesc: "Layered on top of the built-in prompt; wins on style, never on the output format",
+    aiSongContext: "Send the song title and artist as context",
+    aiSongContextDesc:
+      "Sent with the lyrics so the model can recognize names. They are not translated or output. Turn this off to leave them out",
     customOption: "Custom…",
     aiClearCache: "Cached translations",
     aiClearCacheDesc: "",
@@ -290,6 +293,9 @@ const STRINGS = {
     readingOverridesDesc:
       "每行一个，词=读音，如 春風=はるかぜ。优先于词典；歌词中自带的读音仍然优先。",
     aiCustomPromptDesc: "叠加在内置提示词之上，风格上优先，但不改变输出格式",
+    aiSongContext: "将歌曲名和歌手作为上下文发送",
+    aiSongContextDesc:
+      "随歌词一起发送，便于模型识别人名和专名。它们不会被翻译或输出。关闭则不发送",
     customOption: "自定义…",
     aiClearCache: "翻译缓存",
     aiClearCacheDesc: "",

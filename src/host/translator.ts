@@ -100,14 +100,24 @@ export async function translateSong(
   const s = getSettings();
   if (!translationConfigured() || lines.length === 0) return undefined;
 
-  const key = translationCacheKey(lines, s.aiProvider, s.aiModel, s.aiTargetLang, s.aiCustomPrompt);
+  const context = { includeSongContext: s.aiSongContext, title: meta.title, artist: meta.artist };
+  const key = translationCacheKey(
+    lines,
+    s.aiProvider,
+    s.aiModel,
+    s.aiTargetLang,
+    s.aiCustomPrompt,
+    context,
+  );
   const hit = cacheGet(storage, key, lines.length);
   if (hit) {
     log.debug("translation cache hit");
     return hit;
   }
 
-  const prompt = buildTranslationPrompt(lines, s.aiTargetLang, meta, s.aiCustomPrompt);
+  const prompt = buildTranslationPrompt(lines, s.aiTargetLang, meta, s.aiCustomPrompt, {
+    includeSongContext: s.aiSongContext,
+  });
   const keys = parseApiKeys(s.aiApiKey);
   log.info(
     `translating ${lines.length} lines via ${s.aiProvider}/${s.aiModel}` +

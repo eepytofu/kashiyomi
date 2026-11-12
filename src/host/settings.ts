@@ -43,6 +43,8 @@ export type Settings = {
   aiModel: string;
   aiTargetLang: string;
   aiCustomPrompt: string;
+  /** Send sanitized title and artist as prompt context. */
+  aiSongContext: boolean;
   /** One `word=reading` per line; blank lines and # comments allowed. */
   readingOverrides: string;
 };
@@ -91,6 +93,7 @@ const DEFAULTS: Settings = {
   aiModel: "",
   aiTargetLang: "English",
   aiCustomPrompt: "",
+  aiSongContext: true,
   readingOverrides: "",
 };
 

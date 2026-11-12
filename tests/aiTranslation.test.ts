@@ -1,8 +1,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
+  SONG_CONTEXT_MAX,
   buildTranslationPrompt,
   parseTranslationResponse,
+  sanitizeSongContext,
   shouldDisplayTranslation,
   translationCacheKey,
 } from "../src/engine/aiTranslation.ts";
@@ -59,4 +61,82 @@ test("cache key changes with any configuration input", () => {
   assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m2", "English", ""));
   assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m1", "Indonesian", ""));
   assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m1", "English", "poetic"));
+});
+
+test("sanitizeSongContext strips controls, newlines and quotes, then caps length", () => {
+  assert.equal(sanitizeSongContext('  "Hello\nWorld"  '), "Hello World");
+  assert.equal(sanitizeSongContext("O'Connor"), "O Connor");
+  assert.equal(sanitizeSongContext("a\u0000b\u0007c"), "a b c");
+  const long = "あ".repeat(SONG_CONTEXT_MAX + 10);
+  assert.equal(sanitizeSongContext(long), "あ".repeat(SONG_CONTEXT_MAX));
+  assert.equal(sanitizeSongContext('"""'), "");
+  assert.equal(sanitizeSongContext(undefined), "");
+});
+
+test("title and artist are sanitized and marked as context only", () => {
+  const { system, user } = buildTranslationPrompt(
+    ["一行"],
+    "English",
+    { title: 'Song\n"Title"', artist: "Artist\u0007Name" },
+  );
+  assert.match(user, /Song: Song Title/);
+  assert.match(user, /Artist: Artist Name/);
+  assert.doesNotMatch(user, /\n"/);
+  assert.match(
+    system,
+    /Song and Artist lines in the user message are context only/,
+  );
+  assert.match(system, /do not substitute known lyrics/);
+});
+
+test("song context can be turned off", () => {
+  const { system, user } = buildTranslationPrompt(
+    ["一行"],
+    "English",
+    { title: "桜花繚乱", artist: "初音ミク" },
+    "",
+    { includeSongContext: false },
+  );
+  assert.doesNotMatch(user, /Song:/);
+  assert.doesNotMatch(user, /Artist:/);
+  assert.doesNotMatch(user, /桜花繚乱/);
+  assert.doesNotMatch(system, /context only/);
+});
+
+test("empty-after-sanitize context is omitted", () => {
+  const { system, user } = buildTranslationPrompt(["一行"], "English", {
+    title: '"""',
+    artist: "\n",
+  });
+  assert.doesNotMatch(user, /Song:/);
+  assert.doesNotMatch(system, /context only/);
+});
+
+test("cache key changes with song context", () => {
+  const base = translationCacheKey(["a"], "openai", "m1", "English", "", {
+    title: "A",
+    artist: "B",
+  });
+  assert.notEqual(
+    base,
+    translationCacheKey(["a"], "openai", "m1", "English", "", {
+      title: "A",
+      artist: "C",
+    }),
+  );
+  assert.notEqual(
+    base,
+    translationCacheKey(["a"], "openai", "m1", "English", "", {
+      includeSongContext: false,
+      title: "A",
+      artist: "B",
+    }),
+  );
+  assert.equal(
+    translationCacheKey(["a"], "openai", "m1", "English", "", {
+      includeSongContext: false,
+      title: "A",
+    }),
+    translationCacheKey(["a"], "openai", "m1", "English", "", { includeSongContext: false }),
+  );
 });
