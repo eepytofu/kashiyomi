@@ -27,11 +27,8 @@ const PATHS = `${PLUGIN}/dev-paths.json`;
 // Outside the plugin directory: dev-install wipes it.
 const BACKUP = `${BETTERNCM}/kashiyomi-fresh-sim-backup.json`;
 const SANDBOX = `${BETTERNCM}/kashiyomi-fresh-sim`;
-const SETTINGS_KEY = "kashiyomi:settings";
-// Every key the plugin owns, not just the settings. The translation cache
-// outlived a reset and replayed AI translations onto a supposedly new install,
-// which is the same class of leak as the dictionary staying memory-mapped.
-const OWNED_KEYS = [SETTINGS_KEY, "kashiyomi:txcache"];
+const ownedKeys = 'Object.keys(localStorage).filter(k => k === "kashiyomi:settings" || k === "kashiyomi:txcache" || k.startsWith("kashiyomi:txcache:"))';
+const clearStorage = `for (const key of ${ownedKeys}) localStorage.removeItem(key);`;
 const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
 
 async function cdp() {
@@ -65,16 +62,6 @@ async function cdp() {
   };
   return { ws, evaluate, reload };
 }
-
-const readSettings = (evaluate) =>
-  evaluate(`localStorage.getItem(${JSON.stringify(SETTINGS_KEY)})`).then((raw) =>
-    raw ? JSON.parse(raw) : {},
-  );
-
-const writeSettings = (evaluate, settings) =>
-  evaluate(
-    `localStorage.setItem(${JSON.stringify(SETTINGS_KEY)}, ${JSON.stringify(JSON.stringify(settings))})`,
-  );
 
 const NCM = "C:/Program Files/NetEase/CloudMusic/cloudmusic.exe";
 
@@ -150,9 +137,9 @@ if (mode === "on") {
   }
   const paths = JSON.parse(readFileSync(PATHS, "utf8"));
   const { ws, evaluate } = await cdp();
-  const settings = await readSettings(evaluate);
+  const storage = await evaluate(`Object.fromEntries(${ownedKeys}.map(key => [key, localStorage.getItem(key)]))`);
 
-  writeFileSync(BACKUP, JSON.stringify({ devPaths: paths, settings }, null, 2));
+  writeFileSync(BACKUP, JSON.stringify({ devPaths: paths, storage }, null, 2));
   mkdirSync(SANDBOX, { recursive: true });
   writeFileSync(PATHS, JSON.stringify({ ...paths, dictDir: SANDBOX }, null, 2));
 
@@ -163,15 +150,14 @@ if (mode === "on") {
   // Only now is it safe to write: nothing is going to kill the process holding
   // the pending flush before it lands.
   const after = await cdp();
-  await after.evaluate(`for (const k of ${JSON.stringify(OWNED_KEYS)}) localStorage.removeItem(k);`);
+  await after.evaluate(clearStorage);
   await after.reload();
   after.ws.close();
 
-  const kept = Object.keys(settings).length;
   console.log("ON. NCM now behaves as a brand new install.");
   console.log(`  real dictionaries: untouched, still at ${paths.dictDir}`);
   console.log(`  downloads land in: ${SANDBOX}`);
-  console.log(`  settings: all ${kept} key(s) cleared, saved in ${BACKUP}`);
+  console.log(`  settings and cache saved in ${BACKUP}`);
   console.log("  back to normal:    node tools/fresh-install-sim.mjs off");
   process.exit(0);
 }
@@ -191,7 +177,7 @@ if (mode === "again") {
   mkdirSync(SANDBOX, { recursive: true });
   await restartNcm();
   const { ws, evaluate, reload } = await cdp();
-  await evaluate(`for (const k of ${JSON.stringify(OWNED_KEYS)}) localStorage.removeItem(k);`);
+  await evaluate(clearStorage);
   await reload();
   ws.close();
   console.log("Back to a first launch: sandbox emptied, settings cleared, NCM restarted.");
@@ -204,6 +190,9 @@ if (mode === "off") {
     process.exit(1);
   }
   const backup = JSON.parse(readFileSync(BACKUP, "utf8"));
+  if (!backup.devPaths || !backup.storage) {
+    throw new Error("The fresh-install snapshot is not in the current format. Restore it with the version that created it.");
+  }
 
   writeFileSync(PATHS, JSON.stringify(backup.devPaths, null, 2));
   await restartNcm();
@@ -212,7 +201,10 @@ if (mode === "off") {
   // merging into it: anything set while the sim was on belongs to the sim.
   // Written after the restart so the restore cannot be lost to the same flush
   // race that used to eat the clear.
-  await writeSettings(evaluate, backup.settings);
+  await evaluate(`(() => {
+    ${clearStorage}
+    for (const [key, value] of ${JSON.stringify(Object.entries(backup.storage))}) localStorage.setItem(key, value);
+  })()`);
   await reload();
   ws.close();
 

@@ -1,17 +1,5 @@
-// The live-player benchmark: what the plugin costs the lyrics page while a
-// song is simply playing.
-//
-//   node tools/bench-live.mjs
-//
-// NCM must be running with --remote-debugging-port=9223, with a song loaded.
-//
-// The lyric observer fires about once a second from NCM's own scroll and
-// highlight churn; this measures what that costs. The annotated-check
-// short-circuits it, so it is probably cheap — but "probably cheap, once a
-// second, forever" is the shape of thing that gets measured, not assumed.
-//
-// Read-only. It never changes a setting: every measurement here is conditional
-// on settings the user changes silently, so it records them instead.
+// Compare synthetic DOM costs and time a completed warm rescan in live NCM.
+// Run with a stable lyric page open on the configured CDP port.
 
 const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
 
@@ -48,11 +36,15 @@ function evaluate(expression) {
 
 const context = await evaluate(`(() => {
   const k = globalThis.kashiyomi;
+  const settings = k?.settings();
   const nodes = document.querySelectorAll("ul.lyric li p");
   const title = document.querySelector(".m-pinfo .f-thide, .title, h1")?.textContent?.trim() ?? "";
   return JSON.stringify({
     analyzer: k?.state?.() ?? null,
-    settings: k?.settings?.() ?? null,
+    settings: settings ? {
+      furigana: settings.furigana, romaji: settings.romaji, pinyin: settings.pinyin,
+      joinWords: settings.pinyinJoinWords, debug: settings.debug,
+    } : null,
     lyricNodes: nodes.length,
     annotated: document.querySelectorAll("[data-kashiyomi-src]").length,
     title,
@@ -112,23 +104,41 @@ await timeInPage(
   undefined,
 );
 
-// A full re-annotation pass over the whole song: the closest proxy available to
-// first-annotation latency after a track change, minus the analyzer round trip,
-// which is cached by then. This is the one number a user can actually see, as a
-// flicker of unannotated lyrics.
-const rescanMs = await evaluate(`(async () => {
+// Start before clear, then wait for Kashiyomi to finish marking the same song.
+const rescan = await evaluate(`(async () => {
   const k = globalThis.kashiyomi;
-  if (!k || typeof k.rescan !== "function") return null;
-  let best = Infinity;
+  if (!k?.lyricState?.().complete) throw new Error("Open a fully annotated song before timing a rescan");
+  const times = [];
+  let background = document.hidden;
   for (let r = 0; r < 5; r++) {
-    const t0 = performance.now();
-    await k.rescan();
-    const took = performance.now() - t0;
-    if (took < best) best = took;
+    const expected = k.lyricState().key;
+    const start = performance.now();
+    await new Promise((resolve, reject) => {
+      function finish(error) {
+        clearTimeout(timeout);
+        observer.disconnect();
+        if (error) reject(error);
+        else resolve();
+      }
+      const observer = new MutationObserver(() => {
+        const state = k.lyricState();
+        if (state.key !== expected) finish(new Error("The lyric document changed during the run"));
+        else if (state.complete) finish();
+      });
+      const timeout = setTimeout(() => finish(new Error("Annotation did not complete within five seconds")), 5000);
+      observer.observe(document.body, {
+        attributes: true, attributeFilter: ["data-kashiyomi-src"], childList: true, subtree: true,
+      });
+      k.rescan();
+    });
+    times.push(performance.now() - start);
+    background ||= document.hidden;
   }
-  return best;
+  return { times: times.sort((a,b) => a-b), background };
 })()`);
-if (rescanMs !== null) results.push({ label: "kashiyomi.rescan() whole song", ms: rescanMs, budgetMs: 100 });
+results.push({ label: "warm rescan to completion (median)", ms: rescan.times[2], budgetMs: rescan.background ? undefined : 100 });
+console.log(`warm rescan min/max: ${rescan.times[0].toFixed(1)} / ${rescan.times.at(-1).toFixed(1)} ms`);
+if (rescan.background) console.log("Background timings include browser timer throttling; the foreground budget does not apply.");
 
 const pad = (s, n) => String(s).padEnd(n);
 console.log(`\n${pad("measurement", 38)}${pad("per run", 12)}${pad("budget", 10)}verdict`);
@@ -141,7 +151,7 @@ for (const r of results) {
 }
 console.log(
   over === 0
-    ? "\nall within budget"
+    ? "\nall applicable budgets met"
     : `\n${over} OVER BUDGET`,
 );
 ws.close();

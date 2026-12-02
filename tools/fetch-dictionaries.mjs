@@ -2,7 +2,7 @@
 // Runtime installs use WinHTTP and do not call this script.
 
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -19,18 +19,21 @@ const target = path.join(directory, `system_${edition}.dic`);
 
 try {
   if ((await stat(target)).size === release.dictionaryBytes) {
-    console.log(`Already present: ${target}`);
-    process.exit(0);
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(target)) hash.update(chunk);
+    if (hash.digest("hex") === release.dictionarySha256) {
+      console.log(`Already verified: ${target}`);
+      process.exit(0);
+    }
   }
 } catch {}
 
 await mkdir(directory, { recursive: true });
 let installed = false;
 for (const [index, source] of release.sources.entries()) {
-  const archive = path.join(directory, `.kashiyomi-fetch-${edition}.archive`);
-  const extracted = path.join(directory, `.kashiyomi-fetch-${edition}.dic`);
-  await rm(archive, { force: true });
-  await rm(extracted, { force: true });
+  const staging = path.join(directory, `.kashiyomi-fetch-${edition}-${process.pid}`);
+  const archive = staging + ".archive";
+  const extracted = staging + ".dic";
   try {
     console.log(`Source ${index + 1}/${release.sources.length}: ${new URL(source.url).host}`);
     const response = await fetch(source.url);
@@ -40,7 +43,7 @@ for (const [index, source] of release.sources.entries()) {
     const archiveMeter = new Transform({ transform(chunk, _encoding, callback) { archiveBytes += chunk.length; archiveHash.update(chunk); callback(null, chunk); } });
     await pipeline(Readable.fromWeb(response.body), archiveMeter, createWriteStream(archive));
     if (archiveBytes !== source.archiveBytes || archiveHash.digest("hex") !== source.archiveSha256) throw new Error("archive verification failed");
-    const child = spawn("tar", ["-xOf", archive, source.member], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn("tar", ["-xOf", archive, source.member], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
     const exit = new Promise((resolve, reject) => {
       child.once("error", reject);
       child.once("close", resolve);

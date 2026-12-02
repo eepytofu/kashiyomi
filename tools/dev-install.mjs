@@ -1,65 +1,66 @@
-// Installs the plugin into the local BetterNCM plugins_dev folder for
-// testing. Large assets (Sudachi dictionary, pinyin JSON) stay in this
-// checkout; a generated dev-paths.json points the plugin at them.
-import { cp, mkdir, rm, writeFile, access } from "node:fs/promises";
+// Stage a complete development plugin before swapping it into BetterNCM.
+import { cp, mkdir, mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const repo = path.resolve(import.meta.dirname, "..");
-// plugins_dev is BetterNCM's folder for unpacked development plugins; it is
-// loaded directly and survives restarts (plugins_runtime gets rebuilt).
 const betterncm = process.env.BETTERNCM_DIR ?? "C:/betterncm";
-const target = process.argv[2] ?? `${betterncm}/plugins_dev/Kashiyomi`;
+const target = path.resolve(process.argv[2] ?? path.join(betterncm, "plugins_dev", "Kashiyomi"));
+const parent = path.dirname(target);
+if (target === parent) throw new Error("Choose a plugin directory, not a drive root.");
 
-async function exists(p) {
-  try {
-    await access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const dll = path.join(repo, "native", "target", "release", "kashiyomi_backend.dll");
-const bundle = path.join(repo, "dist", "main.js");
-for (const [file, hint] of [
-  [dll, "cd native && cargo build --release"],
-  [bundle, "npm run build"],
-]) {
-  if (!(await exists(file))) {
-    console.error(`Missing ${file}. Run: ${hint}`);
-    process.exit(1);
-  }
-}
-
-let dllSkipped = false;
-try {
-  await rm(target, { recursive: true, force: true });
-} catch {
-  // backend.dll stays locked while NCM is running; replace what we can.
-}
-await mkdir(target, { recursive: true });
-await cp(path.join(repo, "manifest.json"), path.join(target, "manifest.json"));
-await cp(bundle, path.join(target, "main.js"));
-try {
-  await cp(dll, path.join(target, "backend.dll"));
-} catch {
-  dllSkipped = true;
-}
-await cp(path.join(repo, "assets", "sudachi"), path.join(target, "assets", "sudachi"), {
-  recursive: true,
-});
+const slash = (file) => path.join(repo, file).replaceAll("\\", "/");
 const devPaths = {
-  // The directory, not a file: boot asks it whether the dictionary is there.
-  dictDir: path.join(repo, "assets", "dict").replaceAll("\\", "/"),
-  resourceDir: path.join(repo, "assets", "sudachi").replaceAll("\\", "/"),
-  pinyinDictPath: path.join(repo, "assets", "pinyin", "complete.json").replaceAll("\\", "/"),
-  jmdictPath: path.join(repo, "assets", "jmdict", "readings.json").replaceAll("\\", "/"),
+  dictDir: slash("assets/dict"),
+  resourceDir: slash("assets/sudachi"),
+  pinyinDictPath: slash("assets/pinyin/complete.json"),
+  jmdictPath: slash("assets/jmdict/readings.json"),
 };
-await writeFile(path.join(target, "dev-paths.json"), JSON.stringify(devPaths, null, 2));
-console.log(`Installed to ${target}`);
-if (dllSkipped) {
-  console.log("backend.dll is in use (NCM running) and was NOT replaced.");
-  console.log("Quit NCM completely, run dev-install again, then start NCM.");
-} else {
-  console.log("Restart NetEase Cloud Music completely (quit from the tray) so the native DLL loads.");
+
+// A loaded Windows DLL may be readable but not writable. Don't touch the
+// working install until it is possible to replace the native half as well.
+try {
+  const dll = await open(path.join(target, "backend.dll"), "r+");
+  await dll.close();
+} catch (error) {
+  if (error.code !== "ENOENT") {
+    throw new Error("Cannot replace backend.dll. Quit NetEase Cloud Music before installing.", { cause: error });
+  }
 }
+
+await mkdir(parent, { recursive: true });
+const stagingRoot = path.dirname(parent);
+const stage = await mkdtemp(path.join(stagingRoot, ".kashiyomi-install-"));
+if (path.dirname(path.resolve(stage)) !== stagingRoot) throw new Error("Unexpected staging directory");
+const next = path.join(stage, "next");
+const previous = path.join(stage, "previous");
+let keepPrevious = false;
+try {
+  await mkdir(next);
+  await cp(path.join(repo, "native/target/release/kashiyomi_backend.dll"), path.join(next, "backend.dll"));
+  await cp(path.join(repo, "dist/main.js"), path.join(next, "main.js"));
+  await cp(path.join(repo, "manifest.json"), path.join(next, "manifest.json"));
+  await cp(path.join(repo, "assets/sudachi"), path.join(next, "assets/sudachi"), { recursive: true });
+  await writeFile(path.join(next, "dev-paths.json"), JSON.stringify(devPaths, null, 2));
+
+  try {
+    await rename(target, previous);
+    keepPrevious = true;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  try {
+    await rename(next, target);
+  } catch (error) {
+    if (keepPrevious) {
+      await rename(previous, target).catch((cause) => {
+        throw new Error(`Could not restore the previous plugin from ${previous}`, { cause });
+      });
+      keepPrevious = false;
+    }
+    throw error;
+  }
+  keepPrevious = false;
+} finally {
+  if (!keepPrevious) await rm(stage, { recursive: true, force: true });
+}
+console.log(`Installed to ${target}. Restart NetEase Cloud Music to load the DLL.`);

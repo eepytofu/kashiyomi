@@ -3,10 +3,6 @@
 //
 //   node tools/bench-track-change.mjs      # then change the track in NCM
 //
-// Detection keys on `data-kashiyomi-src`, never on textContent. Injected rows
-// change textContent, so "have the lyrics changed" cannot be asked of the text —
-// that confusion is the reason SRC_ATTR exists in the first place.
-
 const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
 const TIMEOUT_MS = 120000;
 
@@ -41,27 +37,40 @@ function evaluate(expression) {
 }
 
 await evaluate(`(() => {
-  if (globalThis.__kbTimer) clearInterval(globalThis.__kbTimer);
-  const nodes = () => document.querySelectorAll("ul.lyric li p");
-  const annotated = () => document.querySelectorAll("[data-kashiyomi-src]").length;
-  // Every track change is a sample, not just the first: one measurement of a
-  // thing this variable is an anecdote.
-  const kb = { samples: [], pending: null };
-  globalThis.__kb = kb;
-  let lastN = nodes().length, lastA = annotated();
-  globalThis.__kbTimer = setInterval(() => {
-    const n = nodes().length, a = annotated();
-    // A new song arrives as nodes that carry no source attribute yet. Keying on
-    // the attribute rather than the text is deliberate.
-    if (kb.pending === null && n > 0 && a < n && (lastA >= lastN || n !== lastN)) {
-      kb.pending = { t0: performance.now(), nodeCount: n };
+  const k = globalThis.kashiyomi;
+  if (!k?.lyricState) throw new Error("This benchmark needs the current Kashiyomi bundle");
+  globalThis.__kbObserver?.disconnect();
+  let previous = k.lyricState().key;
+  let started;
+  let background;
+  const samples = [];
+  const observer = new MutationObserver(() => {
+    const state = k.lyricState();
+    if (state.lines === 0) return;
+    if (state.key === previous) {
+      started = undefined;
+      background = false;
+      return;
     }
-    if (kb.pending !== null && n > 0 && a >= n) {
-      kb.samples.push({ ms: performance.now() - kb.pending.t0, lines: n });
-      kb.pending = null;
+    if (!state.complete) {
+      started ??= performance.now();
+      background ||= document.hidden;
+      return;
     }
-    lastN = n; lastA = a;
-  }, 5);
+    if (started === undefined) {
+      previous = state.key;
+      return;
+    }
+    samples.push({ ms: performance.now() - started, lines: state.lines, background: background || document.hidden });
+    previous = state.key;
+    started = undefined;
+    background = false;
+  });
+  observer.observe(document.body, {
+    attributes: true, attributeFilter: ["data-kashiyomi-src"], childList: true, characterData: true, subtree: true,
+  });
+  globalThis.__kbObserver = observer;
+  globalThis.__kb = samples;
   return true;
 })()`);
 
@@ -76,17 +85,17 @@ let samples = [];
 let lastChange = Date.now();
 while (Date.now() - started < TIMEOUT_MS) {
   await new Promise((r) => setTimeout(r, 500));
-  const kb = JSON.parse(await evaluate(`JSON.stringify(globalThis.__kb)`));
-  if (kb.samples.length !== samples.length) {
-    samples = kb.samples;
+  const next = await evaluate("globalThis.__kb");
+  if (next.length !== samples.length) {
+    samples = next;
     lastChange = Date.now();
     const s = samples[samples.length - 1];
-    console.log(`  #${samples.length}  ${s.ms.toFixed(1)} ms over ${s.lines} lines`);
+    console.log(`  #${samples.length}  ${s.ms.toFixed(1)} ms over ${s.lines} lines${s.background ? " (background)" : ""}`);
   }
   if (samples.length > 0 && Date.now() - lastChange > QUIET_MS) break;
 }
 
-await evaluate(`clearInterval(globalThis.__kbTimer); globalThis.__kbTimer = null; true`);
+await evaluate(`globalThis.__kbObserver.disconnect(); delete globalThis.__kbObserver; delete globalThis.__kb; true`);
 
 if (samples.length === 0) {
   console.log("timed out with no completed track change.");
@@ -95,12 +104,15 @@ if (samples.length === 0) {
 }
 
 const BUDGET = 500;
-const ms = samples.map((s) => s.ms).sort((a, b) => a - b);
+const foreground = samples.filter((s) => !s.background);
+const ms = (foreground.length > 0 ? foreground : samples).map((s) => s.ms).sort((a, b) => a - b);
 const median = ms[Math.floor(ms.length / 2)];
 const worst = ms[ms.length - 1];
-console.log(`\nfirst-annotation latency over ${samples.length} track change(s)`);
+console.log(`\nfirst-annotation latency over ${ms.length} ${foreground.length > 0 ? "foreground" : "background"} track change(s)`);
 console.log(`  best   ${ms[0].toFixed(1)} ms`);
 console.log(`  median ${median.toFixed(1)} ms`);
-console.log(`  worst  ${worst.toFixed(1)} ms   budget ${BUDGET} ms   ${worst <= BUDGET ? "ok" : "OVER"}`);
-console.log(`\nsampled at 5ms, so treat anything under ~10ms as noise.`);
+console.log(`  worst  ${worst.toFixed(1)} ms`);
+if (foreground.length > 0) console.log(`  budget ${BUDGET} ms   ${worst <= BUDGET ? "ok" : "OVER"}`);
+if (foreground.length !== samples.length) console.log("Background timings include browser timer throttling.");
+console.log(`\nMeasured between lyric DOM changes and completion of the original lyric rows.`);
 ws.close();

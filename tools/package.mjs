@@ -14,14 +14,53 @@ const ROOT = resolve(import.meta.dirname, "..");
 // Things a dev build can leak into the bundle.
 const BUNDLE_LEAKS = [
   [/sourceMappingURL=/, "a source map reference"],
-  [/[A-Za-z]:\\Users\\/, "a Windows user path"],
+  [/[a-z]:[\\/]+users[\\/]+/iu, "a Windows user path"],
   [/\/home\/[a-z]/, "a home directory path"],
-  [/\.agents\//, "a private docs path"],
+  [/\.agents[\\/]/u, "a private docs path"],
 ];
 
 /** What a bundle would leak if shipped, as readable labels. */
 export function findBundleLeaks(text) {
   return BUNDLE_LEAKS.filter(([pattern]) => pattern.test(text)).map(([, what]) => what);
+}
+
+export function isBetterNcmDll(data) {
+  if (data.length < 64 || data.toString("ascii", 0, 2) !== "MZ") return false;
+  const pe = data.readUInt32LE(0x3c);
+  return pe > 0 && pe + 24 <= data.length &&
+    data.readUInt32LE(pe) === 0x4550 &&
+    data.readUInt16LE(pe + 4) === 0x8664 &&
+    (data.readUInt16LE(pe + 22) & 0x2000) !== 0 &&
+    data.includes("BetterNCMPluginMain\0");
+}
+
+export function validReadingAsset(name, raw) {
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  if (!value || typeof value !== "object") return false;
+  if (name === "assets/jmdict/readings.json") {
+    const readings = Object.values(value);
+    return !Array.isArray(value) && readings.length > 0 &&
+      readings.every((reading) => typeof reading === "string" && reading.length > 0);
+  }
+  if (!Array.isArray(value) || value.length !== 3) return false;
+  const [characters, phrases, count] = value;
+  if (!characters || typeof characters !== "object" || Array.isArray(characters) ||
+      Object.keys(characters).length === 0 || typeof phrases !== "string" ||
+      !Number.isSafeInteger(count) || count <= 0 || !phrases.endsWith("\n")) return false;
+  let lines = 0;
+  for (let start = 0; start < phrases.length;) {
+    const end = phrases.indexOf("\n", start);
+    const tab = phrases.indexOf("\t", start);
+    if (tab <= start || tab + 1 >= end) return false;
+    lines++;
+    start = end + 1;
+  }
+  return lines === count;
 }
 
 if (import.meta.main) main();
@@ -65,6 +104,9 @@ function main() {
       const text = data.toString("utf8");
       for (const what of findBundleLeaks(text)) problems.push(`${source} contains ${what}`);
     }
+    if (name === manifest.native_plugin && !isBetterNcmDll(data)) problems.push(`${source} is not a Windows x64 BetterNCM DLL`);
+    if ((name === "assets/pinyin/complete.json" || name === "assets/jmdict/readings.json") &&
+        !validReadingAsset(name, data.toString("utf8"))) problems.push(`${source} is not a valid reading asset`);
     entries.push({ name, data });
   }
   if (problems.length > 0) {

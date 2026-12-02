@@ -71,11 +71,11 @@ const ZH_SONG = song(ZH);
 // (the analyzer is what produces these), so the annotate benchmark runs on the
 // one line whose real tokenization is pinned in the test suite.
 const TOKENS = [
-  { surface: "今宵", start: 0, end: 2, readingKana: "コヨイ", partOfSpeech: "noun", rawPos: ["名詞", "普通名詞", "副詞可能", "*", "*", "*"], oov: false },
-  { surface: "も", start: 2, end: 3, readingKana: "モ", partOfSpeech: "particle", rawPos: ["助詞", "係助詞", "*", "*", "*", "*"], oov: false },
-  { surface: "天", start: 3, end: 4, readingKana: "テン", partOfSpeech: "noun", rawPos: ["名詞", "普通名詞", "一般", "*", "*", "*"], oov: false },
-  { surface: "は", start: 4, end: 5, readingKana: "ハ", partOfSpeech: "particle", rawPos: ["助詞", "係助詞", "*", "*", "*", "*"], oov: false },
-  { surface: "明るく", start: 5, end: 8, readingKana: "アカルク", partOfSpeech: "other", rawPos: ["形容詞", "一般", "*", "*", "形容詞", "連用形-一般"], oov: false },
+  { surface: "今宵", start: 0, end: 2, readingKana: "コヨイ", partOfSpeech: "noun", rawPos: ["名詞", "普通名詞", "副詞可能", "*", "*", "*"] },
+  { surface: "も", start: 2, end: 3, readingKana: "モ", partOfSpeech: "particle", rawPos: ["助詞", "係助詞", "*", "*", "*", "*"] },
+  { surface: "天", start: 3, end: 4, readingKana: "テン", partOfSpeech: "noun", rawPos: ["名詞", "普通名詞", "一般", "*", "*", "*"] },
+  { surface: "は", start: 4, end: 5, readingKana: "ハ", partOfSpeech: "particle", rawPos: ["助詞", "係助詞", "*", "*", "*", "*"] },
+  { surface: "明るく", start: 5, end: 8, readingKana: "アカルク", partOfSpeech: "other", rawPos: ["形容詞", "一般", "*", "*", "形容詞", "連用形-一般"] },
 ];
 const TOKEN_LINE = "今宵も天は明るく";
 
