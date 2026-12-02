@@ -8,16 +8,14 @@ A [BetterNCM](https://github.com/std-microblock/BetterNCM) plugin that adds furi
 
 ## Features
 
-- First run offers the Core (about 207 MB installed) and Full (about 343 MB installed) Japanese dictionaries, with Core selected by default. Both editions can remain installed, but only one is active at a time; Kashiyomi settings can switch or remove either edition.
-- Dictionaries are not bundled with the plugin. They are downloaded at runtime and kept outside the plugin folder, so reinstalling Kashiyomi reuses them instead of downloading them again. Core tries the official WorksApplications CloudFront distribution, the Tsinghua PyPI mirror, then PyPI; Full tries CloudFront, then GitHub Releases. Updates only appear when a Kashiyomi release ships a new reviewed pin—there is no live “latest release” check.
-- Furigana above kanji and romaji below Japanese lyrics, generated locally with [sudachi.rs](https://github.com/WorksApplications/sudachi.rs) and SudachiDict. Unknown readings are left unchanged.
-- Lyric-provided readings can override the dictionary. For example, `天(そら)` is displayed as `天` with `そら` as its furigana and romaji reading. Authored readings use a different color from inferred readings.
-- Local reading overrides can be added as `word=reading` entries for names or lyric-specific readings the dictionary cannot choose correctly.
-- Pinyin below Chinese lyrics, generated with [Pinyin Pro](https://github.com/zh-lx/pinyin-pro) and its complete dictionary. Tone marks and word grouping can be toggled separately.
-- Optional AI translation below the original lyrics. It supports Gemini and OpenAI-compatible `chat/completions` endpoints, with configurable models, target languages, base URLs, and extra instructions. When enabled, the selected provider receives the song title, artist, original lyric lines, target language, and instructions; the API key authenticates that request. Settings, keys, and up to 500 cached translations stay in the local browser profile. Multiple keys can be used for automatic fallback.
-- Separate font stacks for Japanese and Chinese text to avoid incorrect glyph forms caused by [Han Unification](https://heistak.github.io/your-code-displays-japanese-wrong/). The Chinese font also applies to NCM's Chinese translation rows.
-
-### QoL
+- First run offers two Japanese dictionaries: Core (about 193 MiB, selected by default) and Full (about 315 MiB). You can keep both installed and switch between them in Kashiyomi settings. Reinstalling the plugin keeps your dictionaries.
+- Dictionaries are downloaded separately. Core tries CloudFront, the Tsinghua PyPI mirror, then PyPI. Full tries CloudFront, then GitHub Releases. Kashiyomi only offers dictionary updates when a new plugin version includes one.
+- Furigana above kanji and romaji below Japanese lyrics, generated locally with [sudachi.rs](https://github.com/WorksApplications/sudachi.rs) and SudachiDict. A bundled JMdict table fills some missing Japanese readings. Unknown readings stay unchanged.
+- Kashiyomi uses readings written into the lyrics. For example, `天(そら)` appears as `天` with `そら` above it and `sora` in the romaji row. A different color distinguishes these readings from guesses.
+- Add custom readings as `word=reading`.
+- Pinyin below Chinese lyrics, generated locally with [Pinyin Pro](https://github.com/zh-lx/pinyin-pro) and its complete dictionary. Tone marks and word grouping can be toggled separately.
+- AI translation is off by default. When enabled, Kashiyomi sends lyric lines, the target language, and instructions to the selected provider. Song title and artist are sent as context by default; you can turn that off. API keys and up to 500 translations are stored in the local browser profile, subject to its storage limit. Supports Gemini and OpenAI-compatible `chat/completions` endpoints, with multiple keys for fallback.
+- Japanese text, Chinese text, and reading rows have separate font settings. The Chinese font also applies to NetEase’s Chinese translation rows.
 
 - Simplified Chinese forms used in Japanese lyrics can be repaired before annotation, so `梦见ては` is displayed as `夢見ては`.
 - Japanese and Chinese are detected per line in mixed-language songs.
@@ -34,17 +32,13 @@ There is no tagged release yet. The repository can build a `.plugin` zip, as des
 
 ## Packaged plugin
 
-GitHub Actions (`.github/workflows/release.yml`) builds the plugin on a `v*` tag or a manual workflow dispatch. After tests, typecheck, the Pinyin and JMdict table exports, the JavaScript bundle, and the native library, it runs `node tools/package.mjs`, which writes `dist/kashiyomi-<version>.plugin`.
-
-The `.plugin` file is a zip. At the root are `manifest.json`, `main.js`, and `backend.dll`, which is where the manifest looks for them, plus `LICENSE`, `THIRD_PARTY_NOTICES.md`, and the Sudachi, Pinyin Pro, and JMdict asset files the plugin needs at runtime (eleven files in total). The large Japanese Sudachi dictionaries are not in the package; they are downloaded when the plugin first runs, as described above.
-
-To build the same zip locally, run the source build steps below except `npm run dev-install` and `npm run fetch-dict` (those are only for a development install), then:
+GitHub Actions builds `dist/kashiyomi-<version>.plugin` on version tags or manual runs. To build it locally, follow the source build below, skip `npm run fetch-dict` and `npm run dev-install`, then run the package command.
 
 ```powershell
 node tools/package.mjs --dll native/target/release/kashiyomi_backend.dll
 ```
 
-That writes `dist/kashiyomi-<version>.plugin`, using the version in `manifest.json`. Pass `--out PATH` to choose a different output path. The release workflow copies the DLL to `dist/backend.dll` and runs `node tools/package.mjs` with no arguments, which is equivalent.
+Pass `--out PATH` to write the package elsewhere.
 
 ## Build and install from source
 
@@ -70,7 +64,7 @@ cd ..
 npm run dev-install
 ```
 
-`npm run fetch-dict` downloads SudachiDict Core, about 207 MB installed, so a development build has one without going through the first-run download. Pass `full` to fetch the roughly 343 MB Full edition. Runtime installs use the embedded, reviewed release manifest described above; the development fetch is not part of the plugin package. `npm run export-pinyin` prepares Pinyin Pro's complete dictionary, and `npm run export-jmdict` builds the roughly 7 MB JMdict reading table used to fill readings the analyzer cannot supply.
+`npm run fetch-dict` fetches Core for development. Run `npm run fetch-dict -- full` to fetch Full instead.
 
 By default, `npm run dev-install` installs Kashiyomi to `C:\betterncm\plugins_dev\Kashiyomi`. To use another directory:
 
