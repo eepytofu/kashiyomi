@@ -77,9 +77,7 @@ test("abstains rather than guessing", () => {
   // Fail closed: a caller that gets "" keeps the analyzer's own answer.
   assert.equal(readKanjiNumeral("あ"), "");
   assert.equal(readKanjiNumeral("2026年代物"), "");
-  // A leading zero means an identifier, not a count: 007 is not なな. Asserting
-  // only isNumeral("0") did not discriminate, because a lone 0 reads as "" either
-  // way — the mutation `numerals/leading-zero-accepted` survived until this case.
+  // A leading zero marks an identifier, not a count: 007 is not なな.
   assert.equal(isNumeral("0"), false, "a leading zero is an id, not a count");
   assert.equal(isNumeral("007"), false, "an id, not the number seven");
   assert.equal(readKanjiNumeral("007"), "");

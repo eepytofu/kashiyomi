@@ -36,14 +36,7 @@ test("blank lines, comments and whitespace are tolerated", () => {
 });
 
 test("a malformed line is dropped without losing the rest", () => {
-  // This text is typed by hand into a textarea. Rejecting the whole list over
-  // one stray line would throw away work the user can see is mostly fine.
-  //
-  // 風= is deliberately the only entry for 風, and deliberately last. An earlier
-  // version of this test wrote 常世= just above a good 常世=とこよ, so the valid
-  // line overwrote the broken one and the assertion held either way — the
-  // mutation `readingOverrides/accept-empty-reading` survived on it. A word with
-  // no reading must be absent, not merely overwritten later.
+  // Keep 風 unique so no valid entry can overwrite its empty reading.
   const overrides = parseReadingOverrides(
     ["春風=はるかぜ", "no equals sign here", "=とこよ", "常世=とこよ", "風="].join("\n"),
   );

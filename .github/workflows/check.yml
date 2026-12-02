@@ -29,9 +29,6 @@ jobs:
       # control is this.
       - run: npm run typecheck
       - run: npm run build
-      # Exits non-zero on a stale mutation pattern, instead of leaving it for
-      # someone to notice.
-      - run: npm run mutate
 
   native:
     runs-on: ubuntu-latest

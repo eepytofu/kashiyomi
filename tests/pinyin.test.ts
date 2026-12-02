@@ -110,15 +110,7 @@ test("应 stays the verb yìng where it cannot be a modal", () => {
   assert.equal(p("他应了一声"), "tā yìng le yī shēng");
   // Non-Han after it is the same case as nothing after it.
   assert.equal(p("应 ok"), "yìng ok");
-  // The rule only ever looks at a 应 the segmenter left standing alone. Without
-  // that check this reads "yīng wēi jī": 应对 is one group of two, and the rule
-  // replaces a whole group with one syllable, so 对 is not just mis-read, it is
-  // dropped.
-  //
-  // 应邀前来 was the first fixture here and could not test this, because it is a
-  // single four-character dictionary entry with nothing after it — the
-  // line-final guard rejected it before the group-length check was reached, and
-  // the mutation survived. The fixture needs a following Han word.
+  // 危机 follows 应对 so the grouped-word check, not the line-end check, prevents the rule from dropping 对.
   assert.equal(p("应对危机"), "yìng duì wēi jī");
 });
 
