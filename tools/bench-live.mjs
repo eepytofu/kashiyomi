@@ -1,38 +1,9 @@
 // Compare synthetic DOM costs and time a completed warm rescan in live NCM.
 // Run with a stable lyric page open on the configured CDP port.
 
-const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
+import { connectNcmCdp } from "./cdp.mjs";
 
-const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-const page = targets.find((t) => t.type === "page" && !/devtools:/.test(t.url ?? ""));
-if (!page) throw new Error(`no page target on port ${PORT}; is NCM running with remote debugging?`);
-
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => {
-  ws.addEventListener("open", resolve, { once: true });
-  ws.addEventListener("error", reject, { once: true });
-});
-
-let nextId = 1;
-function evaluate(expression) {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    const onMessage = (event) => {
-      const msg = JSON.parse(event.data);
-      if (msg.id !== id) return;
-      ws.removeEventListener("message", onMessage);
-      if (msg.error) return reject(new Error(JSON.stringify(msg.error)));
-      if (msg.result.exceptionDetails) return reject(new Error(JSON.stringify(msg.result.exceptionDetails)));
-      resolve(msg.result.result.value);
-    };
-    ws.addEventListener("message", onMessage);
-    ws.send(JSON.stringify({
-      id,
-      method: "Runtime.evaluate",
-      params: { expression, returnByValue: true, awaitPromise: true },
-    }));
-  });
-}
+const { evaluate, close } = await connectNcmCdp();
 
 const context = await evaluate(`(() => {
   const k = globalThis.kashiyomi;
@@ -154,4 +125,4 @@ console.log(
     ? "\nall applicable budgets met"
     : `\n${over} OVER BUDGET`,
 );
-ws.close();
+close();

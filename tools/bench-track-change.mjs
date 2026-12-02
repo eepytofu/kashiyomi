@@ -3,38 +3,10 @@
 //
 //   node tools/bench-track-change.mjs      # then change the track in NCM
 //
-const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
+import { connectNcmCdp } from "./cdp.mjs";
+
 const TIMEOUT_MS = 120000;
-
-const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-const page = targets.find((t) => t.type === "page" && !/devtools:/.test(t.url ?? ""));
-if (!page) throw new Error(`no page target on port ${PORT}`);
-
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((r, j) => {
-  ws.addEventListener("open", r, { once: true });
-  ws.addEventListener("error", j, { once: true });
-});
-
-let nextId = 1;
-function evaluate(expression) {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    const onMessage = (event) => {
-      const msg = JSON.parse(event.data);
-      if (msg.id !== id) return;
-      ws.removeEventListener("message", onMessage);
-      if (msg.error) return reject(new Error(JSON.stringify(msg.error)));
-      if (msg.result.exceptionDetails) return reject(new Error(JSON.stringify(msg.result.exceptionDetails)));
-      resolve(msg.result.result.value);
-    };
-    ws.addEventListener("message", onMessage);
-    ws.send(JSON.stringify({
-      id, method: "Runtime.evaluate",
-      params: { expression, returnByValue: true, awaitPromise: true },
-    }));
-  });
-}
+const { evaluate, close } = await connectNcmCdp();
 
 await evaluate(`(() => {
   const k = globalThis.kashiyomi;
@@ -99,7 +71,7 @@ await evaluate(`globalThis.__kbObserver.disconnect(); delete globalThis.__kbObse
 
 if (samples.length === 0) {
   console.log("timed out with no completed track change.");
-  ws.close();
+  close();
   process.exit(2);
 }
 
@@ -115,4 +87,4 @@ console.log(`  worst  ${worst.toFixed(1)} ms`);
 if (foreground.length > 0) console.log(`  budget ${BUDGET} ms   ${worst <= BUDGET ? "ok" : "OVER"}`);
 if (foreground.length !== samples.length) console.log("Background timings include browser timer throttling.");
 console.log(`\nMeasured between lyric DOM changes and completion of the original lyric rows.`);
-ws.close();
+close();

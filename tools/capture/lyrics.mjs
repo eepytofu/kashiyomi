@@ -15,45 +15,13 @@
 //   - It records translation presence per line, which only exists in the DOM
 //     while NCM's 译 toggle is on and is not recoverable from the text.
 
-const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
+import { connectNcmCdp } from "../cdp.mjs";
+
 const asJson = process.argv.includes("--json");
+const { evaluate, close } = await connectNcmCdp();
 
-const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-const page = targets.find((t) => t.type === "page" && !/devtools:/.test(t.url ?? ""));
-if (!page) throw new Error(`no page target on port ${PORT}; is NCM running with remote debugging?`);
-
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((resolve, reject) => {
-  ws.addEventListener("open", resolve, { once: true });
-  ws.addEventListener("error", reject, { once: true });
-});
-
-let nextId = 1;
-function evaluate(expression) {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    const onMessage = (event) => {
-      const msg = JSON.parse(event.data);
-      if (msg.id !== id) return;
-      ws.removeEventListener("message", onMessage);
-      if (msg.error) return reject(new Error(JSON.stringify(msg.error)));
-      if (msg.result.exceptionDetails) {
-        return reject(new Error(JSON.stringify(msg.result.exceptionDetails)));
-      }
-      resolve(msg.result.result.value);
-    };
-    ws.addEventListener("message", onMessage);
-    ws.send(JSON.stringify({
-      id,
-      method: "Runtime.evaluate",
-      params: { expression, returnByValue: true, awaitPromise: true },
-    }));
-  });
-}
-
-// Kept in sync with LINE_SELECTORS and hasProviderTranslationSibling in
-// src/host/lyricDom.ts. Duplicated rather than imported because this runs
-// inside NCM's page, not in our module graph.
+// This runs in NCM, not Node. Match the lyric selectors and provider-row
+// heuristic in src/host/lyricDom.ts.
 const script = String.raw`(() => {
   const SELECTORS = ["ul.lyric li p", 'ul[class*="lyric"] li p', ".lyric-scroll p"];
   let nodes = [];
@@ -99,7 +67,7 @@ const script = String.raw`(() => {
 })()`;
 
 const raw = await evaluate(script);
-ws.close();
+close();
 
 if (asJson) {
   console.log(raw);

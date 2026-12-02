@@ -19,6 +19,7 @@
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
+import { connectNcmCdp } from "./cdp.mjs";
 
 // BetterNCM's default install folder; set BETTERNCM_DIR if it lives elsewhere.
 const BETTERNCM = process.env.BETTERNCM_DIR ?? "C:/betterncm";
@@ -31,36 +32,13 @@ const ownedKeys = 'Object.keys(localStorage).filter(k => k === "kashiyomi:settin
 const clearStorage = `for (const key of ${ownedKeys}) localStorage.removeItem(key);`;
 const PORT = process.env.NCM_DEBUG_PORT ?? "9223";
 
-async function cdp() {
-  const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
-  const page = targets.find((t) => t.type === "page" && /app\.html/.test(t.url ?? ""));
-  if (!page) throw new Error(`no NCM page on port ${PORT}. Is it running with --remote-debugging-port=${PORT}?`);
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r, j) => {
-    ws.addEventListener("open", r, { once: true });
-    ws.addEventListener("error", j, { once: true });
-  });
-  let id = 1;
-  const send = (method, params = {}) => {
-    const mine = id++;
-    return new Promise((resolve, reject) => {
-      const onMessage = (e) => {
-        const m = JSON.parse(e.data);
-        if (m.id !== mine) return;
-        ws.removeEventListener("message", onMessage);
-        if (m.result?.exceptionDetails) reject(new Error(JSON.stringify(m.result.exceptionDetails)));
-        else resolve(m.result?.result?.value);
-      };
-      ws.addEventListener("message", onMessage);
-      ws.send(JSON.stringify({ id: mine, method, params }));
-    });
-  };
-  const evaluate = (expression) => send("Runtime.evaluate", { expression, returnByValue: true });
+async function connectToPlayer() {
+  const connection = await connectNcmCdp({ port: PORT, matchesPage: (url) => /app\.html/.test(url) });
   const reload = async () => {
-    await send("Page.reload", { ignoreCache: true });
-    await new Promise((r) => setTimeout(r, 13000));
+    await connection.command("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 13000));
   };
-  return { ws, evaluate, reload };
+  return { ...connection, reload };
 }
 
 const NCM = "C:/Program Files/NetEase/CloudMusic/cloudmusic.exe";
@@ -136,7 +114,7 @@ if (mode === "on") {
     process.exit(1);
   }
   const paths = JSON.parse(readFileSync(PATHS, "utf8"));
-  const { ws, evaluate } = await cdp();
+  const { close, evaluate } = await connectToPlayer();
   const storage = await evaluate(`Object.fromEntries(${ownedKeys}.map(key => [key, localStorage.getItem(key)]))`);
 
   writeFileSync(BACKUP, JSON.stringify({ devPaths: paths, storage }, null, 2));
@@ -145,14 +123,14 @@ if (mode === "on") {
 
   // Removed outright rather than written as `{}`: the plugin has to take the
   // branch a real new install takes, which is "no stored settings at all".
-  ws.close();
+  close();
   await restartNcm();
   // Only now is it safe to write: nothing is going to kill the process holding
   // the pending flush before it lands.
-  const after = await cdp();
+  const after = await connectToPlayer();
   await after.evaluate(clearStorage);
   await after.reload();
-  after.ws.close();
+  after.close();
 
   console.log("ON. NCM now behaves as a brand new install.");
   console.log(`  real dictionaries: untouched, still at ${paths.dictDir}`);
@@ -176,10 +154,10 @@ if (mode === "again") {
   rmSync(SANDBOX, { recursive: true, force: true });
   mkdirSync(SANDBOX, { recursive: true });
   await restartNcm();
-  const { ws, evaluate, reload } = await cdp();
+  const { close, evaluate, reload } = await connectToPlayer();
   await evaluate(clearStorage);
   await reload();
-  ws.close();
+  close();
   console.log("Back to a first launch: sandbox emptied, settings cleared, NCM restarted.");
   process.exit(0);
 }
@@ -196,7 +174,7 @@ if (mode === "off") {
 
   writeFileSync(PATHS, JSON.stringify(backup.devPaths, null, 2));
   await restartNcm();
-  const { ws, evaluate, reload } = await cdp();
+  const { close, evaluate, reload } = await connectToPlayer();
   // The snapshot replaces whatever the pretend run left behind, rather than
   // merging into it: anything set while the sim was on belongs to the sim.
   // Written after the restart so the restore cannot be lost to the same flush
@@ -206,7 +184,7 @@ if (mode === "off") {
     for (const [key, value] of ${JSON.stringify(Object.entries(backup.storage))}) localStorage.setItem(key, value);
   })()`);
   await reload();
-  ws.close();
+  close();
 
   rmSync(BACKUP, { force: true });
   rmSync(SANDBOX, { recursive: true, force: true });
