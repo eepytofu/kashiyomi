@@ -3,10 +3,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import CompleteDict from "@pinyin-pro/data/complete";
+import { packPinyin } from "../src/engine/pinyinLexicon.ts";
 
 const outDir = path.resolve(import.meta.dirname, "..", "assets", "pinyin");
 await mkdir(outDir, { recursive: true });
 const outFile = path.join(outDir, "complete.json");
-const json = JSON.stringify(CompleteDict);
+const json = JSON.stringify(packPinyin(CompleteDict));
 await writeFile(outFile, json);
-console.log(`Wrote ${outFile} (${(json.length / 1e6).toFixed(1)} MB)`);
+console.log(`Wrote ${outFile} (${(Buffer.byteLength(json) / 1e6).toFixed(1)} MB)`);

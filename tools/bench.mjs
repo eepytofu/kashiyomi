@@ -17,11 +17,12 @@ import { resolveDocumentContext, resolveLineRoute } from "../src/engine/cjk.ts";
 import { prepareJapaneseLine } from "../src/engine/lineText.ts";
 import { annotateJapaneseLine } from "../src/engine/japanese.ts";
 import { repairJapaneseHan } from "../src/engine/hanRepair.ts";
-import { registerCompleteDict, romanizeMandarin } from "../src/engine/pinyin.ts";
+import { romanizeMandarin } from "../src/engine/pinyin.ts";
+import { packPinyin, registerCompleteDict } from "../src/engine/pinyinLexicon.ts";
 import CompleteDict from "@pinyin-pro/data/complete";
 import { execFileSync } from "node:child_process";
 
-registerCompleteDict(CompleteDict);
+registerCompleteDict(packPinyin(CompleteDict));
 
 /**
  * Per line, in milliseconds. 1ms/line keeps a 90-line song under ~100ms, which still feels

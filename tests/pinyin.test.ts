@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import CompleteDict from "@pinyin-pro/data/complete";
-import { registerCompleteDict, romanizeMandarin } from "../src/engine/pinyin.ts";
+import { romanizeMandarin } from "../src/engine/pinyin.ts";
+import { packPinyin, registerCompleteDict } from "../src/engine/pinyinLexicon.ts";
 
-registerCompleteDict(CompleteDict);
+registerCompleteDict(packPinyin(CompleteDict));
 
 test("tone marks by default", () => {
   assert.equal(romanizeMandarin("狂想", { tones: true, joinWords: false }), "kuáng xiǎng");

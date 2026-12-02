@@ -3,7 +3,6 @@
 
 import { OutputFormat, segment } from "pinyin-pro";
 import { toLatinPunctuation } from "./latinPunctuation.ts";
-export { registerCompleteDict } from "./pinyinLexicon.ts";
 
 export type PinyinOptions = {
   /** Tone marks (shī háng) vs bare syllables (shi hang). */

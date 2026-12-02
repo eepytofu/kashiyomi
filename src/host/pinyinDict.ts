@@ -2,7 +2,7 @@
 // exported from @pinyin-pro/data at build time; it stays out of the main
 // bundle and is read from disk only when a Chinese line first appears.
 
-import { registerCompleteDict } from "../engine/pinyin.ts";
+import { registerCompleteDict } from "../engine/pinyinLexicon.ts";
 import { log } from "./log.ts";
 
 let loading: Promise<boolean> | undefined;
