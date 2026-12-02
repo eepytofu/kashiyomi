@@ -2,7 +2,7 @@
 
 import { parseApiKeys } from "./engine/apiKeys.ts";
 import { resetAnalysisCache } from "./host/analysisCache.ts";
-import { rescan, startAnnotator } from "./host/annotator.ts";
+import { lyricState, rescan, startAnnotator } from "./host/annotator.ts";
 import { buildConfigPanel } from "./host/configPanel/index.ts";
 import { installCopyHandler } from "./host/copy.ts";
 import {
@@ -10,6 +10,7 @@ import {
   cancelDictionary,
   configureDictionary,
   dictionaryListenerCount,
+  dictionaryServeKey,
   dictionarySnapshot,
   installDictionary,
   onDictionaryChange,
@@ -36,10 +37,9 @@ async function start(): Promise<void> {
   startAnnotator(paths);
   installCopyHandler();
 
-  let served = `${dictionarySnapshot().active ?? "none"}:${dictionarySnapshot().analyzer.state}`;
+  let served = dictionaryServeKey();
   onDictionaryChange(() => {
-    const snapshot = dictionarySnapshot();
-    const next = `${snapshot.active ?? "none"}:${snapshot.analyzer.state}`;
+    const next = dictionaryServeKey();
     if (next === served) return;
     served = next;
     resetAnalysisCache();
@@ -47,13 +47,15 @@ async function start(): Promise<void> {
   });
 
   const recovered = await waitForDictionaryRecovery();
-  if (!getSettings().dictSetupAnswered && recovered.installed.length === 0) {
+  if (recovered.configured && recovered.analyzer.state !== "failed" &&
+      !getSettings().dictSetupAnswered && recovered.installed.length === 0) {
     openDictionarySetup({ firstRun: true });
   }
 
   (window as unknown as Record<string, unknown>).kashiyomi = {
     state: dictionarySnapshot,
     rescan,
+    lyricState,
     dictionary: () => ({ ...dictionarySnapshot(), listeners: dictionaryListenerCount() }),
     setup: (firstRun = false) => openDictionarySetup({ firstRun }),
     installDictionary,

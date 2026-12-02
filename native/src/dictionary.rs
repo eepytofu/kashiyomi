@@ -99,7 +99,7 @@ pub struct Snapshot {
     pub configured: bool,
     pub installed: Vec<InstalledView>,
     pub active: Option<Edition>,
-    pub free_bytes: Option<u64>,
+    pub active_revision: Option<String>,
     pub operation: Option<OperationSnapshot>,
 }
 
@@ -135,7 +135,7 @@ pub fn configure(
     data_dir: String,
     resource_dir: String,
     legacy_preference: Edition,
-) -> Result<Snapshot, ErrorCode> {
+) -> Result<(), ErrorCode> {
     let configuration = Configuration {
         directory: PathBuf::from(data_dir),
         resource_dir: PathBuf::from(resource_dir),
@@ -146,7 +146,7 @@ pub fn configure(
     {
         let manager = MANAGER.lock().expect("dictionary manager lock");
         if manager.configuration.as_ref() == Some(&configuration) {
-            return Ok(snapshot_locked(&manager));
+            return Ok(());
         }
         if is_running(manager.operation.as_ref()) {
             return Err(ErrorCode::Busy);
@@ -166,7 +166,7 @@ pub fn configure(
         finish(id, OperationState::Failed, Some(ErrorCode::Io));
         return Err(ErrorCode::Io);
     }
-    Ok(status())
+    Ok(())
 }
 
 pub fn status() -> Snapshot {
@@ -298,7 +298,10 @@ fn snapshot_locked(manager: &Manager) -> Snapshot {
                 dictionary_bytes: record.dictionary_bytes,
                 active: active == Some(*edition),
                 pinned_version: pinned.version.clone(),
-                update_available: record.version.as_deref() != Some(pinned.version.as_str()),
+                update_available: record.version.as_deref() != Some(pinned.version.as_str())
+                    || !record
+                        .dictionary_sha256
+                        .eq_ignore_ascii_case(&pinned.dictionary_sha256),
             }
         })
         .collect();
@@ -306,10 +309,9 @@ fn snapshot_locked(manager: &Manager) -> Snapshot {
         configured: manager.configuration.is_some(),
         installed,
         active,
-        free_bytes: manager
-            .configuration
-            .as_ref()
-            .and_then(|configuration| storage::free_space(&configuration.directory)),
+        active_revision: active
+            .and_then(|edition| manager.manifest.installed.get(&edition))
+            .map(|record| record.dictionary_sha256.clone()),
         operation: manager.operation.clone(),
     }
 }
@@ -353,11 +355,11 @@ fn current_manifest() -> DiskManifest {
 fn recover_worker(id: u64, configuration: Configuration, preference: Edition) {
     progress(id, OperationPhase::Cleaning, 0, 0, false);
     storage::cleanup_staging(&configuration.directory);
-    let (mut manifest, migrated) = match storage::load_manifest(&configuration.directory) {
+    let (mut manifest, discovered) = match storage::load_manifest(&configuration.directory) {
         Ok(Some(manifest)) => (manifest, false),
         Ok(None) => {
             progress(id, OperationPhase::Validating, 0, 0, false);
-            match storage::migrate_legacy(
+            match storage::discover_legacy(
                 &configuration.directory,
                 preference,
                 &mut |done, total| progress(id, OperationPhase::Validating, done, total, false),
@@ -368,7 +370,7 @@ fn recover_worker(id: u64, configuration: Configuration, preference: Edition) {
         }
         Err(_) => return fail_recovery(id, ErrorCode::Manifest),
     };
-    let changed = storage::reconcile_missing(&configuration.directory, &mut manifest) || migrated;
+    let changed = storage::reconcile_missing(&configuration.directory, &mut manifest) || discovered;
     let mut order = Vec::new();
     if let Some(active) = manifest.active {
         order.push(active);

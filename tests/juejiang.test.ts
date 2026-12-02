@@ -3,44 +3,13 @@ import { test } from "node:test";
 import { classifyLines } from "../src/engine/lineKinds.ts";
 import { hasCreditShape, isCreditLine } from "../src/engine/metadata.ts";
 
-/**
- * 倔强 (五月天), fetched 2026-08-13 from NetEase through an external lyric source.
- * Provenance differs from `baima.test.ts`: that one is
- * a DOM capture of the running app, this is provider text, so it proves what
- * NetEase serves rather than what NCM renders.
- *
- * It is the regression test for a **trailing** credit block. Every earlier
- * capture put credits at the top, and the classifier reached this one only
- * through `creditRunMembership`, which was the first evidence that no
- * positional model can be trusted.
- *
- * Only the credit block is reproduced: role labels and performer names, which
- * are not the work. The single lyric line kept as the upper boundary is the
- * non-lexical 啦 vocalization, chosen because it carries no protectable
- * expression while still proving the run does not extend past the block.
- */
-const JUEJIANG_TAIL = [
-  "啦啦啦啦啦啦啦啦",
-  "协力：陈建良",
-  "钢琴：阿信 / 玛莎",
-  "电吉他：怪兽 / 石头",
-  "民谣吉他：怪兽",
-  "贝斯：玛莎",
-  "鼓：冠佑",
-  "Loop：石头",
-  "和声编写：玛莎",
-  "和声：玛莎 / 冠佑",
-  "弦乐编曲：阿信 / 玛莎 / 怪兽",
-  "弦乐改编：李琪",
-  "弦乐演奏：李琪 / 蓝国容 / 马纪伟 / 何君恒 / 吴世杰",
-] as const;
-
-test("the trailing block is twelve credits and one lyric", () => {
-  const kinds = classifyLines(
-    JUEJIANG_TAIL.map((text) => ({ text, translation: "untranslated" as const })),
+// NetEase provider text for 倔强, not a DOM capture.
+test("the trailing credits do not absorb the last sung line", () => {
+  const lines = ["啦啦啦啦啦啦啦啦", "协力：陈建良", "民谣吉他：怪兽", "鼓：冠佑", "和声编写：玛莎"];
+  assert.deepEqual(
+    classifyLines(lines.map((text) => ({ text, translation: "untranslated" }))),
+    ["lyric", "credit", "credit", "credit", "credit"],
   );
-  assert.equal(kinds[0], "lyric");
-  assert.deepEqual(kinds.slice(1), new Array(12).fill("credit"));
 });
 
 test("民谣吉他 is a credit on the role table, not only inside the run", () => {

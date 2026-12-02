@@ -1,107 +1,94 @@
-// Translation cache policy: LRU eviction (no expiry) and recovery when storage
-// is full. Storage is injected so this is testable without a browser.
+// Each song is stored on its own, so replaying it never reads or rewrites other lyrics.
 
 export type CacheStorage = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  keys(): string[];
 };
 
-/**
- * `at` is when the translation was produced; `used` is the last read and drives
- * eviction order (an entry never read falls back to `at`). Entries never expire.
- */
-export type CacheEntry = { at: number; used?: number; lines: string[] };
-type Envelope = { v: 1; entries: Record<string, CacheEntry> };
-
-function lastUsed(entry: CacheEntry): number {
-  return entry.used ?? entry.at;
-}
-
 export const CACHE_KEY = "kashiyomi:txcache";
-/** Songs kept. Kept high so translations people have already paid for are not evicted. */
 export const CACHE_CAP = 500;
+const ENTRY_PREFIX = CACHE_KEY + ":";
 
-function emptyEnvelope(): Envelope {
-  return { v: 1, entries: {} };
+function read(storage: CacheStorage, key: string): unknown {
+  try {
+    const value = storage.getItem(key);
+    return value === null ? undefined : JSON.parse(value);
+  } catch {
+    return undefined;
+  }
 }
 
-export function readEnvelope(storage: CacheStorage): Envelope {
+function strings(values: unknown): values is string[] {
+  return Array.isArray(values) && values.every((value) => typeof value === "string");
+}
+
+function readOrder(storage: CacheStorage): string[] {
+  const order = read(storage, CACHE_KEY);
+  if (strings(order)) return order;
+  // A failed index write must not make a song that was saved unreachable.
+  return storage.keys().filter((key) => key.startsWith(ENTRY_PREFIX))
+    .map((key) => key.slice(ENTRY_PREFIX.length));
+}
+
+/** Update recency without rewriting any translation body. */
+export function cacheGet(storage: CacheStorage, key: string, expectedLines: number): string[] | undefined {
+  const lines = read(storage, ENTRY_PREFIX + key);
+  if (!strings(lines) || lines.length !== expectedLines) return undefined;
   try {
-    const raw = storage.getItem(CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Envelope;
-      if (parsed.v === 1 && parsed.entries && typeof parsed.entries === "object") return parsed;
+    const order = readOrder(storage);
+    if (order[order.length - 1] !== key) {
+      storage.setItem(CACHE_KEY, JSON.stringify([...order.filter((entry) => entry !== key), key]));
     }
   } catch {
-    // Corrupt cache: start over rather than fail the translation.
+    // A hit still works when its recency can't be saved.
   }
-  return emptyEnvelope();
+  return lines;
 }
 
-function persist(storage: CacheStorage, envelope: Envelope): void {
+export function cachePut(storage: CacheStorage, key: string, lines: string[]): void {
   try {
-    storage.setItem(CACHE_KEY, JSON.stringify(envelope));
+    const body = JSON.stringify(lines);
+    const path = ENTRY_PREFIX + key;
+    const order = readOrder(storage).filter((entry) => entry !== key);
+    const evict = (count: number): void => {
+      for (const oldest of order.splice(0, count)) storage.removeItem(ENTRY_PREFIX + oldest);
+    };
+    const save = (): boolean => {
+      try {
+        storage.setItem(path, body);
+        storage.setItem(CACHE_KEY, JSON.stringify([...order, key]));
+        return true;
+      } catch {
+        storage.removeItem(path);
+        return false;
+      }
+    };
+    evict(Math.max(0, order.length - CACHE_CAP + 1));
+    if (save()) return;
+    // One bounded retry; a single oversized song shouldn't flush the whole cache.
+    evict(Math.ceil(order.length / 2));
+    if (!save()) storage.setItem(CACHE_KEY, JSON.stringify(order));
   } catch {
-    // Storage full: drop the oldest half and try once more.
-    const byAge = Object.keys(envelope.entries).sort(
-      (a, b) => lastUsed(envelope.entries[a]!) - lastUsed(envelope.entries[b]!),
-    );
-    for (const key of byAge.slice(0, Math.ceil(byAge.length / 2))) {
-      delete envelope.entries[key];
-    }
-    try {
-      storage.setItem(CACHE_KEY, JSON.stringify(envelope));
-    } catch {
-      // Caching is best-effort; translation still works without it.
-    }
+    // Storage can be disabled, or even the index may no longer fit.
   }
-}
-
-/** Look up cached lines, refreshing recency on a hit. */
-export function cacheGet(
-  storage: CacheStorage,
-  key: string,
-  expectedLines: number,
-  now = Date.now(),
-): string[] | undefined {
-  const envelope = readEnvelope(storage);
-  const entry = envelope.entries[key];
-  if (!entry) return undefined;
-  if (entry.lines.length !== expectedLines) return undefined;
-  entry.used = now;
-  persist(storage, envelope);
-  return entry.lines;
-}
-
-/** Store lines, then enforce the cap, evicting least-recently-used first. */
-export function cachePut(
-  storage: CacheStorage,
-  key: string,
-  lines: string[],
-  now = Date.now(),
-): void {
-  const envelope = readEnvelope(storage);
-  envelope.entries[key] = { at: now, used: now, lines };
-  const keys = Object.keys(envelope.entries);
-  if (keys.length > CACHE_CAP) {
-    keys
-      .sort((a, b) => lastUsed(envelope.entries[a]!) - lastUsed(envelope.entries[b]!))
-      .slice(0, keys.length - CACHE_CAP)
-      .forEach((entryKey) => delete envelope.entries[entryKey]);
-  }
-  persist(storage, envelope);
 }
 
 export function cacheCount(storage: CacheStorage): number {
-  return Object.keys(readEnvelope(storage).entries).length;
+  try {
+    return readOrder(storage).length;
+  } catch {
+    return 0;
+  }
 }
 
 export function cacheClear(storage: CacheStorage): void {
   try {
-    storage.removeItem(CACHE_KEY);
+    for (const key of storage.keys()) {
+      if (key === CACHE_KEY || key.startsWith(ENTRY_PREFIX)) storage.removeItem(key);
+    }
   } catch {
-    // Clearing is best-effort, like writing: a cache that refuses to go away
-    // is not worth failing the caller over.
+    // Caching isn't available in every browser profile.
   }
 }

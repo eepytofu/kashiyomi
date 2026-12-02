@@ -189,7 +189,7 @@ export function annotateJapaneseLine(
   };
 }
 
-// Hepburn particle spellings; everything else voices from its reading.
+// Pronounce は and へ as particles; keep the lyric convention of writing を as wo.
 function particleSpecial(token: AnalyzerToken): string | undefined {
   if (token.partOfSpeech !== "particle") return undefined;
   const surface = kataToHira(token.surface);

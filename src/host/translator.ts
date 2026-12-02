@@ -25,6 +25,7 @@ const storage: CacheStorage = {
   getItem: (key) => localStorage.getItem(key),
   setItem: (key, value) => localStorage.setItem(key, value),
   removeItem: (key) => localStorage.removeItem(key),
+  keys: () => Object.keys(localStorage),
 };
 
 export function cachedTranslationCount(): number {
@@ -38,6 +39,11 @@ export function clearTranslationCache(): void {
 export function translationConfigured(): boolean {
   const s = getSettings();
   return parseApiKeys(s.aiApiKey).length > 0 && s.aiModel.trim() !== "";
+}
+
+function endpointFor(settings: ReturnType<typeof getSettings>): string {
+  if (settings.aiProvider === "gemini") return "https://generativelanguage.googleapis.com/v1beta";
+  return settings.aiBaseUrl.trim().replace(/\/+$/u, "");
 }
 
 /** Keys that recently hit a limit, mapped to when they may be reused. */
@@ -102,6 +108,7 @@ export async function translateSong(
 ): Promise<string[] | undefined> {
   const s = getSettings();
   if (!translationConfigured() || lines.length === 0) return undefined;
+  const endpoint = endpointFor(s);
 
   const context = { includeSongContext: s.aiSongContext, title: meta.title, artist: meta.artist };
   const key = translationCacheKey(
@@ -111,6 +118,7 @@ export async function translateSong(
     s.aiTargetLang,
     s.aiCustomPrompt,
     context,
+    endpoint,
   );
   const hit = cacheGet(storage, key, lines.length);
   if (hit) {
@@ -131,17 +139,22 @@ export async function translateSong(
   try {
     raw = await requestWithKeys(
       keys,
-      (key) => send(buildCall({ baseUrl: s.aiBaseUrl, apiKey: key, model: s.aiModel, ...prompt }), signal),
+      (key) => send(buildCall({ baseUrl: endpoint, apiKey: key, model: s.aiModel, ...prompt }), signal),
       signal,
     );
   } catch (err) {
     if (!signal.aborted) log.warn("translation request failed", err);
     return undefined;
   }
+  if (signal.aborted) return undefined;
   const parsed = parseTranslationResponse(raw, lines.length);
   if (!parsed) {
     log.warn(`translation response violated the ${lines.length}-line contract`);
     return undefined;
+  }
+  for (const [index, line] of lines.entries()) {
+    // For verbatim echoes only, the input number isn't part of the lyric.
+    if (parsed[index] === `${index + 1}. ${line}`) parsed[index] = line;
   }
   cachePut(storage, key, parsed);
   return parsed;
@@ -165,7 +178,7 @@ const TEMPERATURE = 0.3;
 
 function openAiCall({ baseUrl, apiKey, model, system, user }: CallOptions): ProviderRequest {
   return {
-    url: `${baseUrl.replace(/\/+$/u, "")}/chat/completions`,
+    url: `${baseUrl}/chat/completions`,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -187,10 +200,10 @@ function openAiCall({ baseUrl, apiKey, model, system, user }: CallOptions): Prov
   };
 }
 
-function geminiCall({ apiKey, model, system, user }: CallOptions): ProviderRequest {
+function geminiCall({ baseUrl, apiKey, model, system, user }: CallOptions): ProviderRequest {
   return {
-    url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    headers: { "Content-Type": "application/json" },
+    url: `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: {
       system_instruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: user }] }],

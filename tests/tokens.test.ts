@@ -9,11 +9,6 @@ function token(overrides: Partial<AnalyzerToken>): AnalyzerToken {
     end: 0,
     readingKana: "",
     partOfSpeech: "other",
-    morphologyFeatures: [],
-    baseForm: "",
-    conjugationType: "",
-    conjugationForm: "",
-    oov: false,
     rawPos: [],
     ...overrides,
   };

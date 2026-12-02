@@ -18,6 +18,7 @@ const DIGRAPHS: Record<string, string> = {
   みゃ: "mya", みゅ: "myu", みょ: "myo",
   りゃ: "rya", りゅ: "ryu", りょ: "ryo",
   ふぁ: "fa", ふぃ: "fi", ふぇ: "fe", ふぉ: "fo",
+  ふゅ: "fyu", ゔゅ: "vyu", てゅ: "tyu", でゅ: "dyu",
   うぃ: "wi", うぇ: "we", うぉ: "wo",
   ゔぁ: "va", ゔぃ: "vi", ゔぇ: "ve", ゔぉ: "vo",
   てぃ: "ti", でぃ: "di", とぅ: "tu", どぅ: "du",
@@ -49,9 +50,10 @@ const VOWELS = new Set(["a", "i", "u", "e", "o"]);
 
 /** Convert kana text to romaji. Non-kana characters pass through unchanged. */
 export function kanaToRomaji(kana: string): string {
-  const text = kataToHira(kana);
+  const text = kataToHira(kana.replace(/[\uFF66-\uFF9F]+/gu, (run) => run.normalize("NFKC")).normalize("NFC"));
   const chars = [...text];
   let out = "";
+  let lastVowel = "";
   let pendingSokuon = false;
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i]!;
@@ -60,8 +62,7 @@ export function kanaToRomaji(kana: string): string {
       continue;
     }
     if (ch === "ー") {
-      const lastVowel = [...out].reverse().find((c) => VOWELS.has(c));
-      out += lastVowel ?? "";
+      out += lastVowel;
       continue;
     }
     if (ch === "ん") {
@@ -80,29 +81,16 @@ export function kanaToRomaji(kana: string): string {
     }
     if (syllable === undefined) {
       pendingSokuon = false;
+      lastVowel = "";
       out += ch;
       continue;
     }
     if (pendingSokuon) {
-      out += syllable.startsWith("ch") ? "t" : syllable[0]!;
+      if (!VOWELS.has(syllable[0]!)) out += syllable.startsWith("ch") ? "t" : syllable[0]!;
       pendingSokuon = false;
     }
     out += syllable;
+    lastVowel = syllable[syllable.length - 1]!;
   }
-  if (pendingSokuon) out += "t"; // line-final っ (lyric interjections like あっ)
   return out;
-}
-
-/**
- * Romaji for one analyzed token, applying the particle spellings Hepburn
- * requires: は→wa, へ→e, を→wo (lyric convention keeps "wo").
- */
-export function tokenRomaji(surface: string, readingKana: string, partOfSpeech: string): string {
-  if (partOfSpeech === "particle") {
-    const s = kataToHira(surface);
-    if (s === "は") return "wa";
-    if (s === "へ") return "e";
-    if (s === "を") return "wo";
-  }
-  return kanaToRomaji(readingKana !== "" ? readingKana : surface);
 }

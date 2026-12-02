@@ -21,35 +21,13 @@ test("word joining keeps segmented words together", () => {
   );
 });
 
-test("a four-syllable word is hyphenated 2+2 for readability", () => {
-  // Approximates GB/T 16159 rather than implementing it: the standard hyphenates
-  // only idioms that read as two disyllabic feet, and that distinction is not
-  // computable here. Kept because four syllables run together is the one length
-  // nobody can parse. bùyìlèhū is the known-wrong class; see pinyin.ts.
+test("joined syllables distinguish vowel boundaries without guessing idiom structure", () => {
   const j = (text: string) => romanizeMandarin(text, { tones: true, joinWords: true });
-  assert.equal(j("五味杂陈"), "wǔwèi-záchén");
-  assert.equal(j("莫名其妙"), "mòmíng-qímiào");
-  assert.equal(j("心旷神怡"), "xīnkuàng-shényí");
-  // Tone sandhi still applies across the hyphen.
-  assert.equal(j("一心一意"), "yìxīn-yíyì");
-  // Inside a line, and with the toggle off it is spaced as before.
-  assert.equal(j("才心旷神怡"), "cái xīnkuàng-shényí");
-  assert.equal(
-    romanizeMandarin("才心旷神怡", { tones: true, joinWords: false }),
-    "cái xīn kuàng shén yí",
-  );
-});
-
-test("only four syllables are hyphenated, and only Han ones", () => {
-  const j = (text: string) => romanizeMandarin(text, { tones: true, joinWords: true });
-  // Two and three syllable words are readable joined and take no hyphen.
-  assert.equal(j("在悬崖看红霞"), "zài xuányá kàn hóngxiá");
-  assert.equal(j("说不出的sorry"), "shuōbùchū de sorry");
-  // Longer runs stay joined. 无可奈何花落去 is one dictionary entry, so there is
-  // no word boundary to cut on; a length cap would be an invented constant.
-  assert.equal(j("无可奈何花落去"), "wúkěnàihéhuāluòqù");
-  // A four-character Latin run is not a four-syllable Chinese word.
-  assert.equal(j("abcd"), "abcd");
+  assert.equal(j("西安"), "xī'ān");
+  assert.equal(j("女儿"), "nǚ'ér");
+  assert.equal(j("不亦乐乎"), "búyìlèhū");
+  assert.equal(romanizeMandarin("西安", { tones: false, joinWords: true }), "xi'an");
+  assert.equal(romanizeMandarin("西安", { tones: false, joinWords: false }), "xi an");
 });
 
 test("no tones", () => {
@@ -173,6 +151,8 @@ test("只 stays the classifier zhī after a determiner", () => {
   assert.equal(p("这只应该给我"), "zhè zhī yīng gāi gěi wǒ");
   assert.equal(p("那只应该跑了"), "nà zhī yīng gāi pǎo le");
   assert.equal(p("一只应该够了"), "yì zhī yīng gāi gòu le");
+  assert.equal(p("3只小猫"), "3 zhī xiǎo māo");
+  assert.equal(p("多少只鸟"), "duō shǎo zhī niǎo");
   // 一 takes its changed tone before the first-tone zhī, hence yì not yī.
   assert.equal(p("就是这一只"), "jiù shì zhè yì zhī");
 });

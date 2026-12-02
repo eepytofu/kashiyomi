@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { classifyLines, CREDIT_SCAN_LINES, type ClassifiableLine } from "../src/engine/lineKinds.ts";
+import { classifyLines, type ClassifiableLine } from "../src/engine/lineKinds.ts";
 
 /** Shorthand for a song NCM is showing no 译 rows for. */
 function untranslated(...texts: string[]): ClassifiableLine[] {
@@ -35,57 +35,20 @@ test("a parenthesized lyric line stays a lyric", () => {
   ]);
 });
 
-test("the shape fallback needs all three signals", () => {
-  // 谢怜：苏尚卿 credits a character to a voice actor (悦神). No vocabulary can
-  // ever reach it — both halves are names — so shape is all there is. On its
-  // own that is not enough: it is a credit only because the song is being
-  // translated and this line was passed over.
-  const song: ClassifiableLine[] = [
-    { text: "谢怜：苏尚卿", translation: "untranslated" },
-    { text: "白马过了离原", translation: "translated" },
+test("ambiguous openings stay lyrics even when the next line has a translation", () => {
+  const lines: ClassifiableLine[] = [
+    { text: "風：你別說話", translation: "untranslated" },
+    { text: "鼓：还在心里敲", translation: "untranslated" },
+    { text: "明日はきっと晴れる", translation: "translated" },
   ];
-  assert.deepEqual(classifyLines(song), ["credit", "lyric"]);
-});
-
-test("the shape fallback is inert when the song carries no translations", () => {
-  // With 译 off every line reads as untranslated, so "untranslated" carries no
-  // information and the fallback has to switch itself off. Otherwise any
-  // colon-bearing opening line would be dropped from a song nobody translated.
-  assert.deepEqual(classifyLines(untranslated("谢怜：苏尚卿", "白马过了离原")), ["lyric", "lyric"]);
-});
-
-test("the shape fallback reaches six lines in and no further", () => {
-  // Synthetic: a colon-bearing line walked down the song one position at a
-  // time. Deep in a lyric a colon is just a colon, so the bound is what stops
-  // a real line being dropped.
-  //
-  // The expected positions are written as literals on purpose. Deriving them
-  // from CREDIT_SCAN_LINES makes the test move with the constant, so widening
-  // the bound to any value would still pass — checked with the mutation
-  // `lineKinds/scan-bound-unbounded`, which survived until this was literal.
-  assert.equal(CREDIT_SCAN_LINES, 6);
-  for (let position = 0; position < 8; position++) {
-    const lines: ClassifiableLine[] = [];
-    for (let i = 0; i < 8; i++) {
-      lines.push(
-        i === position
-          ? { text: "谢怜：苏尚卿", translation: "untranslated" }
-          : { text: "白马过了离原", translation: "translated" },
-      );
-    }
-    assert.equal(
-      classifyLines(lines)[position],
-      position <= 5 ? "credit" : "lyric",
-      `position ${position}`,
-    );
-  }
+  assert.deepEqual(classifyLines(lines), ["lyric", "lyric", "lyric"]);
 });
 
 test("a listed role is a credit wherever it sits and however 译 is set", () => {
   // The table path is independent of position and translation state: it is the
   // only path that works with 译 off, which is the default.
   const lines: ClassifiableLine[] = [];
-  for (let i = 0; i < CREDIT_SCAN_LINES + 3; i++) {
+  for (let i = 0; i < 9; i++) {
     lines.push({ text: "白马过了离原", translation: "untranslated" });
   }
   lines.push({ text: "笛子：囚牛", translation: "untranslated" });
@@ -97,10 +60,11 @@ test("a translated opening line is a lyric even when it is credit-shaped", () =>
   // The player translating it is what says it is not a credit — NetEase never
   // translates the credit block.
   const song: ClassifiableLine[] = [
+    { text: "作词：某人", translation: "untranslated" },
     { text: "谢怜：苏尚卿", translation: "translated" },
     { text: "白马过了离原", translation: "translated" },
   ];
-  assert.deepEqual(classifyLines(song), ["lyric", "lyric"]);
+  assert.deepEqual(classifyLines(song), ["credit", "lyric", "lyric"]);
 });
 
 test("a credit block at the foot of the song is found too", () => {
@@ -241,7 +205,7 @@ test("shape alone cannot open a credit block", () => {
 });
 
 test("indices line up with the input", () => {
-  const song = untranslated("作词：某人", "白马过了离原", "【海伊】", "三月的天");
+  const song = untranslated("演唱：海伊", "白马过了离原", "【海伊】", "三月的天");
   const kinds = classifyLines(song);
   assert.equal(kinds.length, song.length);
   assert.deepEqual(kinds, ["credit", "lyric", "marker", "lyric"]);

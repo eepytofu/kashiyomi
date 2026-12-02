@@ -1,7 +1,7 @@
-import { dictionarySnapshot, onDictionaryChange } from "../dictionary.ts";
+import { dictionarySnapshot } from "../dictionary.ts";
 import { openDictionarySetup } from "../setup/dialog.ts";
 import { t, tDictionaryPhase } from "../i18n.ts";
-import { onPanelTeardown } from "./lifecycle.ts";
+import { paintWithDictionary } from "./lifecycle.ts";
 import { row, rowText } from "./rows.ts";
 
 export function dictionaryRow(): HTMLElement {
@@ -31,7 +31,6 @@ export function dictionaryRow(): HTMLElement {
     }
     manage.textContent = snapshot.installed.length > 0 ? t("dictManage") : t("dictSetUp");
   };
-  paint();
-  onPanelTeardown(onDictionaryChange(paint));
+  paintWithDictionary(paint);
   return element;
 }

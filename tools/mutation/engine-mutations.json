@@ -66,43 +66,22 @@
     "id": "hints/drop-okurigana-check",
     "file": "src/engine/hints.ts",
     "what": "reading no longer has to end with the word's okurigana",
-    "find": "    if (okurigana !== \"\" && !kataToHira(reading).endsWith(kataToHira(okurigana))) {",
-    "replace": "    if (false && okurigana !== \"\" && !kataToHira(reading).endsWith(kataToHira(okurigana))) {"
+    "find": "    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;",
+    "replace": "    if (REPEATED_CHANT.test(hira)) continue;"
   },
   {
     "id": "hints/okurigana-check-no-normalize",
     "file": "src/engine/hints.ts",
     "what": "okurigana compared without katakana normalization",
-    "find": "    if (okurigana !== \"\" && !kataToHira(reading).endsWith(kataToHira(okurigana))) {",
-    "replace": "    if (okurigana !== \"\" && !reading.endsWith(okurigana)) {"
+    "find": "    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;",
+    "replace": "    if (!reading.endsWith(okurigana) || REPEATED_CHANT.test(hira)) continue;"
   },
   {
     "id": "hints/drop-chant-rejection",
     "file": "src/engine/hints.ts",
     "what": "chant-echo parentheticals accepted as readings",
-    "find": "    if (DECORATION_ONLY.test(tail) && isChantContext(line, index, word)) {",
-    "replace": "    if (false && DECORATION_ONLY.test(tail) && isChantContext(line, index, word)) {"
-  },
-  {
-    "id": "hints/chant-drop-tail-check",
-    "file": "src/engine/hints.ts",
-    "what": "chant rejection no longer requires the paren to end the line",
-    "find": "    if (DECORATION_ONLY.test(tail) && isChantContext(line, index, word)) {",
-    "replace": "    if (isChantContext(line, index, word)) {"
-  },
-  {
-    "id": "hints/chant-word-length",
-    "file": "src/engine/hints.ts",
-    "what": "chant rejection drops the word-length requirement",
-    "find": "  return KANA_ONLY_LOOSE.test(before) && word.length >= 2;",
-    "replace": "  return KANA_ONLY_LOOSE.test(before);"
-  },
-  {
-    "id": "hints/chant-drop-kana-context",
-    "file": "src/engine/hints.ts",
-    "what": "chant rejection ignores what precedes the word",
-    "find": "  return KANA_ONLY_LOOSE.test(before) && word.length >= 2;",
-    "replace": "  return word.length >= 2;"
+    "find": "    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;",
+    "replace": "    if (!hira.endsWith(kataToHira(okurigana))) continue;"
   },
   {
     "id": "hints/pattern-allow-space",
@@ -318,78 +297,57 @@
     "id": "lineKinds/drop-marker-check",
     "file": "src/engine/lineKinds.ts",
     "what": "singer markers fall through to the credit tests",
-    "find": "    if (isPartMarkerLine(line.text)) return \"marker\";",
-    "replace": "    if (false && isPartMarkerLine(line.text)) return \"marker\";"
-  },
-  {
-    "id": "lineKinds/scan-bound-unbounded",
-    "file": "src/engine/lineKinds.ts",
-    "what": "the credit-shape fallback may look anywhere in the song",
-    "find": "export const CREDIT_SCAN_LINES = 6;",
-    "replace": "export const CREDIT_SCAN_LINES = 600;"
-  },
-  {
-    "id": "lineKinds/drop-translation-gate",
-    "file": "src/engine/lineKinds.ts",
-    "what": "shape fallback fires in a song that carries no translations at all",
-    "find": "      index < CREDIT_SCAN_LINES &&\n      songHasTranslations &&",
-    "replace": "      index < CREDIT_SCAN_LINES &&"
+    "find": "    } else if (isPartMarkerLine(text, singers)) {",
+    "replace": "    } else if (false && isPartMarkerLine(text, singers)) {"
   },
   {
     "id": "lineKinds/shape-accepts-translated",
     "file": "src/engine/lineKinds.ts",
     "what": "a translated opening line counts as a credit",
-    "find": "      line.translation === \"untranslated\" &&",
-    "replace": "      line.translation !== \"untranslated\" &&"
+    "find": "      if (translation !== \"translated\" && hasCreditShape(text)) candidates.push(index);",
+    "replace": "      if (hasCreditShape(text)) candidates.push(index);"
   },
   {
     "id": "lineKinds/drop-credit-run",
     "file": "src/engine/lineKinds.ts",
     "what": "credit blocks are left to the translation-gated fallback alone",
-    "find": "    if (inCreditRun[index] && hasCreditShape(line.text)) return \"credit\";",
-    "replace": "    if (false && inCreditRun[index] && hasCreditShape(line.text)) return \"credit\";"
+    "find": "    if (anchored) {",
+    "replace": "    if (false && anchored) {"
   },
   {
     "id": "lineKinds/run-unanchored",
     "file": "src/engine/lineKinds.ts",
     "what": "a credit-shaped line opens a run with no listed credit to anchor it",
-    "find": "    if (!isCreditLine(lines[i]!.text)) continue;",
-    "replace": "    if (!continues[i]) continue;"
+    "find": "    if (anchored) {",
+    "replace": "    if (true) {"
   },
   {
     "id": "lineKinds/run-never-breaks",
     "file": "src/engine/lineKinds.ts",
     "what": "a run swallows the sung lines instead of stopping at the first one",
-    "find": "    for (let j = i; j < lines.length && continues[j]; j++) inRun[j] = true;",
-    "replace": "    for (let j = i; j < lines.length; j++) inRun[j] = true;"
+    "find": "      else endBlock();",
+    "replace": "      else { /* keep growing */ }"
   },
   {
     "id": "lineKinds/run-grows-forward-only",
     "file": "src/engine/lineKinds.ts",
     "what": "a credit block is only ever found by growing down, so a block at the foot of the song is missed",
-    "find": "    for (let j = i; j >= 0 && continues[j]; j--) inRun[j] = true;",
-    "replace": ""
-  },
-  {
-    "id": "lineKinds/doc-translations-every",
-    "file": "src/engine/lineKinds.ts",
-    "what": "a song counts as translated only when every line is",
-    "find": "  const songHasTranslations = lines.some((line) => line.translation === \"translated\");",
-    "replace": "  const songHasTranslations = lines.every((line) => line.translation === \"translated\");"
+    "find": "      if (translation !== \"translated\" && hasCreditShape(text)) candidates.push(index);",
+    "replace": "      if (anchored && translation !== \"translated\" && hasCreditShape(text)) candidates.push(index);"
   },
   {
     "id": "lineText/hints-off-still-strips",
     "file": "src/engine/lineText.ts",
     "what": "hints off rewrites the display instead of leaving NetEase's line alone",
-    "find": "  const displayText = options.readingHints ? projection.displayText : shown;",
-    "replace": "  const displayText = projection.displayText;"
+    "find": "  const display = options.readingHints ? projectReadingHints(shown) : { displayText: shown, hints: [] };",
+    "replace": "  const display = projectReadingHints(shown);"
   },
   {
     "id": "lineText/analyzer-sees-brackets",
     "file": "src/engine/lineText.ts",
     "what": "with hints off the analyzer is handed the bracketed line",
-    "find": "  const unbracketed = options.readingHints ? analysisShown : maskHintBrackets(analysisShown);",
-    "replace": "  const unbracketed = analysisShown;"
+    "find": "? maskHintBrackets(repaired)",
+    "replace": "? repaired"
   },
   {
     "id": "lineText/okurigana-unconditional",
@@ -409,8 +367,8 @@
     "id": "lineText/repair-gates-analysis",
     "file": "src/engine/lineText.ts",
     "what": "analysis follows the display setting again, so repair off means OOV and no furigana",
-    "find": "  const analysisShown = options.readingHints ? analysed.displayText : repaired;",
-    "replace": "  const analysisShown = options.readingHints ? projection.displayText : shown;"
+    "find": ": repaired === shown ? display.displayText : projectReadingHints(repaired).displayText;",
+    "replace": ": display.displayText;"
   },
   {
     "id": "hanForms/drop-iteration-mark",
@@ -533,17 +491,17 @@
   },
   {
     "id": "romaji/drop-particle-wa",
-    "file": "src/engine/romaji.ts",
+    "file": "src/engine/japanese.ts",
     "what": "the topic particle は romanizes as ha",
-    "find": "    if (s === \"は\") return \"wa\";",
-    "replace": "    if (s === \"はは\") return \"wa\";"
+    "find": "  if (surface === \"は\") return \"wa\";",
+    "replace": "  if (surface === \"はは\") return \"wa\";"
   },
   {
     "id": "romaji/drop-particle-he",
-    "file": "src/engine/romaji.ts",
+    "file": "src/engine/japanese.ts",
     "what": "the particle へ romanizes as he",
-    "find": "    if (s === \"へ\") return \"e\";",
-    "replace": "    if (s === \"へへ\") return \"e\";"
+    "find": "  if (surface === \"へ\") return \"e\";",
+    "replace": "  if (surface === \"へへ\") return \"e\";"
   },
   {
     "id": "romaji/drop-n-apostrophe",
@@ -554,10 +512,10 @@
   },
   {
     "id": "romaji/surface-fallback-dropped",
-    "file": "src/engine/romaji.ts",
+    "file": "src/engine/japanese.ts",
     "what": "a token with no reading romanizes as empty instead of its surface",
-    "find": "  return kanaToRomaji(readingKana !== \"\" ? readingKana : surface);",
-    "replace": "  return kanaToRomaji(readingKana);"
+    "find": "        const kana = token.readingKana !== \"\" ? token.readingKana : token.surface;",
+    "replace": "        const kana = token.readingKana;"
   },
   {
     "id": "pinyin/no-tone-sandhi",
@@ -565,13 +523,6 @@
     "what": "一 and 不 keep their plain tone instead of the written change",
     "find": "    toneSandhi: true,",
     "replace": "    toneSandhi: false,"
-  },
-  {
-    "id": "heteronyms/watashi-stays-formal",
-    "file": "src/engine/japaneseHeteronyms.ts",
-    "what": "私 keeps sudachi's ワタクシ, so a first-person lyric reads in humble register",
-    "find": "  if (token.surface === \"私\" && token.readingKana !== WATASHI) return WATASHI;",
-    "replace": "  if (false) return WATASHI;"
   },
   {
     "id": "heteronyms/nani-never-corrected",
@@ -619,7 +570,7 @@
     "id": "pinyin/modal-ying-ignored",
     "file": "src/engine/pinyin.ts",
     "what": "a lone 应 keeps the single-character reading yìng where the line means the modal yīng",
-    "find": "    const pieces = reReadHeteronym(group, read, groups[index - 1], groups[index + 1]);",
+    "find": "    const pieces = reReadHeteronym(group, read, preceding, groups[index + 1]);",
     "replace": "    const pieces = read;"
   },
   {
@@ -640,22 +591,22 @@
     "id": "pinyin/lone-zhi-ignored",
     "file": "src/engine/pinyin.ts",
     "what": "a lone 只 keeps the classifier reading zhī where the line means the adverb zhǐ",
-    "find": "  if (char === \"只\") return readLoneZhiAsOnly(pieces, previous, next);",
+    "find": "  if (char === \"只\") return readLoneZhiAsOnly(pieces, preceding, next);",
     "replace": "  if (char === \"只\") return pieces;"
   },
   {
     "id": "pinyin/lone-zhi-ignores-determiner",
     "file": "src/engine/pinyin.ts",
     "what": "只 after 这/那/一 is read as the adverb, though a classifier needs that determiner",
-    "find": "  if (!HAN.test(firstChar(next)) || DETERMINERS.has(preceding)) return pieces;",
+    "find": "  if (!HAN.test(firstChar(next)) || CLASSIFIER_INTRO.test(preceding)) return pieces;",
     "replace": "  if (!HAN.test(firstChar(next))) return pieces;"
   },
   {
     "id": "pinyin/lone-zhi-without-predicate",
     "file": "src/engine/pinyin.ts",
     "what": "a line-final 只 is read as the adverb, though an adverb needs something to modify",
-    "find": "  if (!HAN.test(firstChar(next)) || DETERMINERS.has(preceding)) return pieces;",
-    "replace": "  if (DETERMINERS.has(preceding)) return pieces;"
+    "find": "  if (!HAN.test(firstChar(next)) || CLASSIFIER_INTRO.test(preceding)) return pieces;",
+    "replace": "  if (CLASSIFIER_INTRO.test(preceding)) return pieces;"
   },
   {
     "id": "pinyin/lone-zhi-in-toneless-row",
@@ -689,7 +640,7 @@
     "id": "pinyin/ignore-join-words",
     "file": "src/engine/pinyin.ts",
     "what": "word grouping is ignored, so every syllable stands alone",
-    "find": "    if (options.joinWords) {",
+    "find": "    if (options.joinWords && group.every((entry) => HAN.test(entry.origin))) {",
     "replace": "    if (false) {"
   },
   {
@@ -740,20 +691,6 @@
     "what": "the document branch overrules the line's own script instead of filling silence",
     "find": "  return labelScript(text, fallback) ?? fallback;",
     "replace": "  return fallback ?? labelScript(text, fallback);"
-  },
-  {
-    "id": "pinyin/no-chengyu-hyphen",
-    "file": "src/engine/pinyin.ts",
-    "what": "a four-syllable word joins solid instead of taking the GB/T 2+2 hyphen",
-    "find": "  if (!allHan || pieces.length !== 4) return pieces.join(\"\");",
-    "replace": "  if (true) return pieces.join(\"\");"
-  },
-  {
-    "id": "pinyin/hyphen-at-any-length",
-    "file": "src/engine/pinyin.ts",
-    "what": "the hyphen is applied to runs that are not four syllables",
-    "find": "  if (!allHan || pieces.length !== 4) return pieces.join(\"\");",
-    "replace": "  if (!allHan || pieces.length < 4) return pieces.join(\"\");"
   },
   {
     "id": "hanRepair/converts-kyujitai-too",
@@ -908,5 +845,12 @@
     "what": "an installed stale dictionary is presented as current",
     "find": "  if (found.updateAvailable) return \"update-available\";",
     "replace": "  if (false) return \"update-available\";"
+  },
+  {
+    "id": "pinyin/drop-syllable-boundary",
+    "what": "Joined pinyin loses the apostrophe between syllables",
+    "file": "src/engine/pinyin.ts",
+    "find": "index > 0 && /^[aeo]/u.test(piece.normalize(\"NFD\"))",
+    "replace": "false"
   }
 ]

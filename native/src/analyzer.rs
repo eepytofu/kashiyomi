@@ -46,12 +46,9 @@ pub struct Token {
     pub end: usize,
     pub reading_kana: String,
     pub part_of_speech: &'static str,
-    pub morphology_features: Vec<&'static str>,
-    pub base_form: String,
-    pub conjugation_type: String,
-    pub conjugation_form: String,
+    #[serde(skip)]
     pub oov: bool,
-    pub raw_pos: Vec<String>,
+    pub raw_pos: [String; 2],
 }
 
 fn state_cell() -> &'static RwLock<State> {
@@ -168,8 +165,8 @@ fn analyze_line(
         prev_byte = end_byte;
         prev_utf16 = end;
 
-        let raw_pos: Vec<String> = morpheme.part_of_speech().to_vec();
-        let (part_of_speech, morphology_features) = pos::map_pos(&raw_pos);
+        let raw_pos = morpheme.part_of_speech();
+        let part_of_speech = pos::map_pos(&raw_pos[0]);
         let oov = morpheme.is_oov();
         let surface = morpheme.surface().to_string();
         // An OOV "reading" is just the surface echoed back, and the dictionary
@@ -187,12 +184,8 @@ fn analyze_line(
             end,
             reading_kana,
             part_of_speech,
-            morphology_features,
-            base_form: morpheme.dictionary_form().to_string(),
-            conjugation_type: raw_pos.get(4).cloned().unwrap_or_default(),
-            conjugation_form: raw_pos.get(5).cloned().unwrap_or_default(),
             oov,
-            raw_pos,
+            raw_pos: [raw_pos[0].clone(), raw_pos[1].clone()],
             surface,
         });
     }

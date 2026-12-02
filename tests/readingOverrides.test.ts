@@ -12,11 +12,6 @@ function token(surface: string, readingKana: string): AnalyzerToken {
     end: surface.length,
     readingKana,
     partOfSpeech: "noun",
-    morphologyFeatures: [],
-    baseForm: surface,
-    conjugationType: "",
-    conjugationForm: "",
-    oov: false,
     rawPos: ["名詞"],
   };
 }

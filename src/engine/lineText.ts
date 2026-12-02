@@ -33,19 +33,11 @@ export function prepareJapaneseLine(
 
   // Hints on: the bracketed reading leaves the line and becomes the furigana. Hints off: the
   // line stays exactly as NetEase serves it.
-  const projection = projectReadingHints(shown);
-  const displayText = options.readingHints ? projection.displayText : shown;
-  const hints = options.readingHints ? projection.hints : [];
-
-  // The same projection over the repaired text. Bracket positions are identical
-  // in both, because repair only maps Han characters and never touches （）, so
-  // this stays the same length as `displayText`.
-  const analysed = projectReadingHints(repaired);
-  const analysisShown = options.readingHints ? analysed.displayText : repaired;
-
-  // Either way the analyzer must not see the brackets: Sudachi has 天（そら） as one entry read テン.
-  // Blanking keeps the length, so offsets still match.
-  const unbracketed = options.readingHints ? analysisShown : maskHintBrackets(analysisShown);
+  const display = options.readingHints ? projectReadingHints(shown) : { displayText: shown, hints: [] };
+  // Bracket placement is unchanged by Han repair. Blanking keeps offsets when hints are off.
+  const unbracketed = !options.readingHints
+    ? maskHintBrackets(repaired)
+    : repaired === shown ? display.displayText : projectReadingHints(repaired).displayText;
 
   // Katakana-okurigana lines (夜ニ紛レ) are analyzed as hiragana; the conversion
   // is one character to one, so offsets still match what is displayed.
@@ -53,5 +45,5 @@ export function prepareJapaneseLine(
     ? kataToHira(unbracketed)
     : unbracketed;
 
-  return { displayText, analysisText, hints };
+  return { ...display, analysisText };
 }

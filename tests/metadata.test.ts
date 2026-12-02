@@ -261,11 +261,10 @@ test("a rights notice is recognized without a label or a colon", () => {
   }
 });
 
-test("one ordinary word is never enough to make a notice", () => {
-  // 不得 is the reason the vocabulary is split in two. It is everywhere in
-  // literary Chinese lyrics, so on its own it must count for nothing — one
-  // false positive here deletes a sung line outright.
+test("legal words in ordinary lyrics do not make a notice", () => {
   for (const line of [
+    "未经你的许可亲吻你",
+    "我第一次懂得版权",
     "舍不得你走",
     "不得不说再见",
     "我不得已才离开",
@@ -275,19 +274,18 @@ test("one ordinary word is never enough to make a notice", () => {
   ]) {
     assert.equal(isCopyrightNotice(line), false, line);
   }
-  // Two of them together is the threshold, and the legal words stand alone.
-  assert.equal(isCopyrightNotice("未经许可"), true);
-  assert.equal(isCopyrightNotice("版权"), true);
+
 });
 
 test("singer markers are not lyrics", () => {
-  for (const line of ["【合】", "【minus】", "【海伊】", "[Chorus]", "（合）"]) {
+  for (const line of ["【合】", "[Chorus 2]", "（合）"]) {
     assert.equal(isPartMarkerLine(line), true, line);
   }
 });
 
 test("a parenthesized lyric is not a singer marker", () => {
-  // Bounded length is what separates a name from a whole sung line.
+  assert.equal(isPartMarkerLine("(我爱你)"), false);
+  assert.equal(isPartMarkerLine("[I miss you]"), false);
   assert.equal(isPartMarkerLine("（白马过了离原，三月的天，春风漫草野）"), false);
   assert.equal(isPartMarkerLine("【合】白马过了离原"), false);
   assert.equal(isPartMarkerLine("白马过了离原"), false);

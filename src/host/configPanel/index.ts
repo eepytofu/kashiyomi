@@ -11,10 +11,10 @@ import {
 } from "../settings.ts";
 import { PANEL_CSS } from "./css.ts";
 import { UI_ROOT_CLASS, ensureSharedStyles } from "../uiStyles.ts";
-import { dictionaryAvailable, onDictionaryChange } from "../dictionary.ts";
+import { dictionaryAvailable } from "../dictionary.ts";
 import { dictionaryRow } from "./dictionaryRow.ts";
 import { getLogFilePath } from "../log.ts";
-import { onPanelTeardown, teardownPanel } from "./lifecycle.ts";
+import { onPanelTeardown, paintWithDictionary, teardownPanel, watchPanelLifecycle } from "./lifecycle.ts";
 import { buildPreviewCard } from "./preview.ts";
 import {
   card,
@@ -190,6 +190,7 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   scroll.appendChild(right);
   root.appendChild(scroll);
   linkTabsToScroll(root, restoreTab);
+  watchPanelLifecycle(root);
 }
 
 /** Use the rendered host surface, not a private NCM theme API. */
@@ -262,8 +263,7 @@ function gateOnDictionary(
       }
     }
   };
-  paint();
-  onPanelTeardown(onDictionaryChange(paint));
+  paintWithDictionary(paint);
 }
 
 /** Keep a row in the card only while no dictionary is installed. */
@@ -274,8 +274,7 @@ function followMissingDictionary(row: HTMLElement, card: HTMLElement): void {
     if (absent && !inCard) card.appendChild(row);
     else if (!absent && inCard) row.remove();
   };
-  paint();
-  onPanelTeardown(onDictionaryChange(paint));
+  paintWithDictionary(paint);
 }
 
 /** A section heading the tab strip can scroll to and highlight. */
@@ -355,7 +354,10 @@ function linkTabsToScroll(root: HTMLElement, restoreTab?: TabKey): void {
 
   // Scroll fires far more often than the answer changes, so the work is
   // coalesced into one frame and the DOM is only touched when the tab differs.
-  let queued = false;
+  let frame: number | undefined;
+  onPanelTeardown(() => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  });
   let waitingForLayout = 0;
   let initial = true;
   let painted = false;
@@ -382,10 +384,9 @@ function linkTabsToScroll(root: HTMLElement, restoreTab?: TabKey): void {
     onPanelTeardown(() => hostObserver?.disconnect());
   };
   const sync = (): void => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
+    if (frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
       // BetterNCM builds the panel detached and inserts it later, so every rect
       // is 0 until it lands. That reads as "every heading is above the line" and
       // lights the last tab, which is why opening settings showed Advanced.
@@ -393,7 +394,6 @@ function linkTabsToScroll(root: HTMLElement, restoreTab?: TabKey): void {
       const waiting = (
         strip.getBoundingClientRect().height === 0
         || scroller.clientHeight === 0
-        || scroller.scrollHeight <= scroller.clientHeight + 4
         || first.getBoundingClientRect().height === 0
       );
       if (waiting) {

@@ -140,45 +140,42 @@ export function isCreditLine(line: string): boolean {
  * 本歌曲版权由…享有, 版权所有 侵权必究.
  */
 export function isCopyrightNotice(line: string): boolean {
-  for (const term of RIGHTS_TERMS) {
-    if (line.includes(term)) return true;
-  }
-  let hits = 0;
-  for (const term of NOTICE_TERMS) {
-    if (line.includes(term) && ++hits === 2) return true;
-  }
-  return false;
+  return RIGHTS_NOTICE.test(line.trim());
 }
 
-/** Legal vocabulary. One is decisive; a lyric has no use for these words. */
-const RIGHTS_TERMS = ["版权", "版權", "侵权", "侵權", "著作权", "著作權"];
-// One hit is decisive: these words do not occur in sung lines of the
-// captured corpus. Traditional forms sit beside simplified because NetEase
-// serves both. No Japanese everyday-word overlap of the 給 kind.
+// Match boilerplate, not the mere presence of words like 版权 or 许可.
+const RIGHTS_NOTICE = /^[（(\[【]?(?:版[权權]所有|侵[权權]必究|保留一切[权權]利|本(?:歌曲|作品)(?:的)?版[权權](?:由|归|歸)|未[经經](?:(?:著作[权權]人|版[权權]方|[权權]利人)\s*)?(?:[许許]可|授[权權])[，,、\s]*(?:不得|禁止|[请請]勿))/u;
 
-/**
- * Ordinary words that only mean something together. Every standard notice
- * carries at least two: 未经许可不得使用 has four, 未经授权请勿转载 has three.
- */
-const NOTICE_TERMS = [
-  "未经", "未經", "许可", "許可", "授权", "授權", "不得", "请勿", "請勿",
-  "翻录", "翻錄", "转载", "轉載", "商业用途", "商業用途", "保留一切权利",
-];
-// Two hits required, because any one word is ordinary language (不得,
-// 许可). 不得了 alone is one hit and stays a lyric. Reviewed 2026-11-13:
-// no term here is also a common Japanese word that would trip a JP lyric.
+const EMPTY_SINGERS = new Set<string>();
+const SECTION_LABEL = /^(?:intro|outro|verse|chorus|pre[- ]?chorus|bridge|refrain|instrumental|hook|solo|合|合唱|男女合|男|女|男声|女声|主歌|副歌|间奏|間奏)(?:\s*[0-9]+)?$/iu;
+const VOCAL_CREDIT = /^(?:演唱|歌唱|[领領]唱|主唱|vocals?|vocalist|singer)\s*[:：]\s*(.+)$/iu;
 
-/**
- * True when the whole line is a singer or section marker: 【合】, 【海伊】,
- * [Chorus]. Duet uploads put these on their own line to say who sings next.
- */
-export function isPartMarkerLine(line: string): boolean {
-  return PART_MARKER_LINE.test(line);
+export function isPartMarkerLine(line: string, singers: ReadonlySet<string> = EMPTY_SINGERS): boolean {
+  const bracketed = line.trim().match(/^(?:【([^】]+)】|〖([^〗]+)〗|\[([^\]]+)\]|（([^）]+)）|\(([^)]+)\))$/u);
+  const label = bracketed?.slice(1).find(Boolean)?.trim();
+  if (!label) return false;
+  return SECTION_LABEL.test(label) || singers.has(normalizeLabel(label)) || isCreditLine(label);
 }
 
-// Bounded, because an entire lyric line is sometimes parenthesized and that is
-// still a lyric. Names and section words are short.
-const PART_MARKER_LINE = /^\s*[【〖\[(（]\s*[^】〗\])）]{1,12}\s*[】〗\])）]\s*$/u;
+export function creditedSingers(lines: readonly { text: string }[]): Set<string> {
+  const names = new Set<string>();
+  for (const { text } of lines) {
+    const value = VOCAL_CREDIT.exec(text.trim())?.[1];
+    if (!value) continue;
+    for (const name of value.split(/[、,，/&＋+]/u)) {
+      names.add(normalizeLabel(name));
+      // A singer label may use just the Latin suffix of a mixed-script name.
+      const suffix = /\p{Script=Han}([a-z0-9_-]+)$/iu.exec(name.trim())?.[1];
+      if (suffix) names.add(suffix.toLowerCase());
+    }
+  }
+  return names;
+}
+
+export function isCreditAnchor(line: string): boolean {
+  // A bare instrument or role character can also start a sung sentence.
+  return isCreditLine(line) && !/^\s*(?:\d{1,3}\s*[.．、)]\s*)?(?![词詞曲编編])\p{Script=Han}\s*[:：]/u.test(line);
+}
 
 /**
  * True when a line is *shaped* like a credit — a short label, then a colon,

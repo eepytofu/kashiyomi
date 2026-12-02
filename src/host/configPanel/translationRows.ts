@@ -5,6 +5,7 @@ import { t, tSongsCached } from "../i18n.ts";
 import { getSettings, updateSettings, type Settings } from "../settings.ts";
 import { rescanTranslation } from "../annotator.ts";
 import { cachedTranslationCount, clearTranslationCache } from "../translator.ts";
+import { stopPendingTranslation } from "../translationLane.ts";
 import { dropdown } from "./dropdown.ts";
 import { row, rowText, textInput } from "./rows.ts";
 
@@ -146,8 +147,10 @@ export function apiKeysRow(): HTMLElement {
   setMasked(true);
   area.onfocus = () => setMasked(false);
   area.onblur = () => {
-    updateSettings({ aiApiKey: area.value });
-    rescanTranslation();
+    if (area.value !== getSettings().aiApiKey) {
+      updateSettings({ aiApiKey: area.value });
+      rescanTranslation();
+    }
     setMasked(true);
   };
   el.appendChild(area);
@@ -176,8 +179,8 @@ export function clearCacheRow(): HTMLElement {
   button.disabled = count === 0;
   button.style.opacity = count === 0 ? "0.5" : "";
   button.onclick = () => {
+    stopPendingTranslation();
     clearTranslationCache();
-    rescanTranslation();
     button.textContent = t("cleared");
     button.disabled = true;
     button.style.opacity = "0.5";

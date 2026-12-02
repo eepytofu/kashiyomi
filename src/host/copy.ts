@@ -1,6 +1,7 @@
 // Copying a lyric line should yield the lyric, not our annotations.
 
 import { ROW_CLASS } from "./render.ts";
+import { inLyricRoot } from "./lyricDom.ts";
 
 /**
  * Rewrite copies made inside the lyric list, dropping our readings and reading
@@ -20,10 +21,11 @@ export function installCopyHandler(): void {
         ? (range.commonAncestorContainer as Element)
         : range.commonAncestorContainer.parentElement;
     // Leave every other selection on the page alone.
-    if (!container?.closest("ul.lyric")) return;
+    if (!container || !inLyricRoot(container) || !event.clipboardData) return;
 
     const fragment = range.cloneContents();
-    const ours = fragment.querySelectorAll(`rt, .${ROW_CLASS}`);
+    const ruby = container.closest("ruby.kashiyomi-ruby");
+    const ours = fragment.querySelectorAll(`${ruby ? "rt" : "ruby.kashiyomi-ruby rt"}, .${ROW_CLASS}`);
     if (ours.length === 0) return;
     for (const node of ours) node.remove();
 
@@ -40,7 +42,7 @@ export function installCopyHandler(): void {
         : (fragment.textContent ?? "").trim();
     if (text === "") return;
 
-    event.clipboardData?.setData("text/plain", text);
+    event.clipboardData.setData("text/plain", text);
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);

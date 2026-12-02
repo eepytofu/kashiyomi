@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { Window } from "happy-dom";
-import { lyricsChanged, markAnnotated, sourceText } from "../src/host/lyricDom.ts";
+import { isAnnotatedFrom, lyricsChanged, markAnnotated, sourceText } from "../src/host/lyricDom.ts";
 
 test("track changes and lyric edits matter, ordinary player changes do not", () => {
   const window = new Window();
@@ -29,6 +29,16 @@ test("track changes and lyric edits matter, ordinary player changes do not", () 
   main.firstElementChild!.remove();
   assert.equal(changed(), true);
   observer.disconnect();
+});
+
+test("an identical host line replacing ruby still needs annotation", () => {
+  const { document } = new Window();
+  const line = document.createElement("p") as unknown as HTMLElement;
+  line.innerHTML = '<ruby class="kashiyomi-ruby">空<rt>そら</rt></ruby>';
+  markAnnotated(line, "空");
+  assert.equal(isAnnotatedFrom(line, "空"), true);
+  line.textContent = "空";
+  assert.equal(isAnnotatedFrom(line, sourceText(line)), false);
 });
 
 test("recover the original line without counting the readings or translation", () => {

@@ -21,7 +21,9 @@ const EMPTY: DictionarySnapshot = {
 };
 
 let current = EMPTY;
+let currentKey = "";
 let pollTimer: number | undefined;
+let statusFailures = 0;
 const listeners = new Set<() => void>();
 
 export function dictionarySnapshot(): DictionarySnapshot {
@@ -32,32 +34,49 @@ export function dictionaryAvailable(): boolean {
   return current.active !== undefined && current.analyzer.state === "ready";
 }
 
+export function dictionaryServeKey(): string {
+  return `${current.active ?? ""}:${current.analyzer.state}:${current.activeRevision ?? ""}`;
+}
+
 export function onDictionaryChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 function publish(snapshot: DictionarySnapshot): void {
-  current = snapshot;
-  for (const listener of listeners) listener();
+  const key = JSON.stringify(snapshot);
+  if (key !== currentKey) {
+    current = snapshot;
+    currentKey = key;
+    for (const listener of listeners) listener();
+  }
   if (snapshot.operation?.state === "running") startPolling();
   else stopPolling();
 }
 
 function refresh(): void {
   const result = nativeDictionaryStatus();
-  if (result.ok) publish(result.value);
-  else log.warn("dictionary status unavailable", result.errorCode);
+  if (result.ok) {
+    statusFailures = 0;
+    publish(result.value);
+  } else {
+    if (statusFailures === 0) log.warn("dictionary status unavailable", result.errorCode);
+    statusFailures = Math.min(statusFailures + 1, 3);
+    startPolling(250 * 2 ** statusFailures);
+  }
 }
 
-function startPolling(): void {
+function startPolling(delay = 250): void {
   if (pollTimer !== undefined) return;
-  pollTimer = window.setInterval(refresh, 250);
+  pollTimer = window.setTimeout(() => {
+    pollTimer = undefined;
+    refresh();
+  }, delay);
 }
 
 function stopPolling(): void {
   if (pollTimer === undefined) return;
-  window.clearInterval(pollTimer);
+  window.clearTimeout(pollTimer);
   pollTimer = undefined;
 }
 
@@ -86,10 +105,7 @@ export function waitForDictionaryRecovery(): Promise<DictionarySnapshot> {
 
 function start(action: (edition: DictionaryEdition) => NativeResult<number>, edition: DictionaryEdition): NativeResult<number> {
   const result = action(edition);
-  if (result.ok) {
-    refresh();
-    startPolling();
-  }
+  if (result.ok) refresh();
   return result;
 }
 

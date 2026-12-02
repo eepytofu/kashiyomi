@@ -23,18 +23,19 @@ export function romanizeMandarin(text: string, options: PinyinOptions): string {
     format: OutputFormat.AllArray,
     nonZh: "consecutive",
     toneType: options.tones ? "symbol" : "none",
-    // 一 and 不 take their changed tone (一个 yí gè, 不是 bú shì), like dictionaries. Third-tone
-    // sandhi is never written, and pinyin-pro doesn't apply it here.
+    // Show the pronounced tones of 一 and 不 for singing.
     toneSandhi: true,
   });
   const parts: string[] = [];
+  let preceding = "";
   for (let index = 0; index < groups.length; index++) {
     const group = groups[index]!;
     const read = group.map((entry) => entry.result.trim()).filter((piece) => piece !== "");
     if (read.length === 0) continue;
-    const pieces = reReadHeteronym(group, read, groups[index - 1], groups[index + 1]);
-    if (options.joinWords) {
-      parts.push(joinOneWord(pieces, group.every((entry) => HAN.test(entry.origin ?? ""))));
+    const pieces = reReadHeteronym(group, read, preceding, groups[index + 1]);
+    preceding = (preceding + group.map((entry) => entry.origin).join("")).slice(-2);
+    if (options.joinWords && group.every((entry) => HAN.test(entry.origin))) {
+      parts.push(joinOneWord(pieces));
     } else {
       parts.push(...pieces);
     }
@@ -60,17 +61,15 @@ function readModalAsLevelTone(
 /** A lone 只 reads zhǐ "only", not zhī, the classifier. */
 function readLoneZhiAsOnly(
   pieces: readonly string[],
-  previous: readonly SegmentEntry[] | undefined,
+  preceding: string,
   next: readonly SegmentEntry[] | undefined,
 ): readonly string[] {
   if (pieces[0] !== "zhī") return pieces;
-  const preceding = [...(previous?.[previous.length - 1]?.origin ?? "")].pop() ?? "";
-  if (!HAN.test(firstChar(next)) || DETERMINERS.has(preceding)) return pieces;
+  if (!HAN.test(firstChar(next)) || CLASSIFIER_INTRO.test(preceding)) return pieces;
   return ["zhǐ"];
 }
 
-/** Numerals and demonstratives — everything that can introduce a classifier. */
-const DETERMINERS = new Set([..."一二三四五六七八九十百千万两几这那每某半多"]);
+const CLASSIFIER_INTRO = /(?:[0-9０-９零〇一二三四五六七八九十百千万萬亿億两兩几幾这這那每某半多数數]|多少)$/u;
 
 function firstChar(group: readonly SegmentEntry[] | undefined): string {
   return [...(group?.[0]?.origin ?? "")][0] ?? "";
@@ -80,21 +79,23 @@ function firstChar(group: readonly SegmentEntry[] | undefined): string {
 function reReadHeteronym(
   group: readonly SegmentEntry[],
   pieces: readonly string[],
-  previous: readonly SegmentEntry[] | undefined,
+  preceding: string,
   next: readonly SegmentEntry[] | undefined,
 ): readonly string[] {
   if (group.length !== 1) return pieces;
   const char = group[0]?.origin ?? "";
   if (char === "应") return readModalAsLevelTone(pieces, next);
-  if (char === "只") return readLoneZhiAsOnly(pieces, previous, next);
+  if (char === "只") return readLoneZhiAsOnly(pieces, preceding, next);
   return pieces;
 }
 
 /** 道 joins the aspect markers: it is the classical quotative, 应道 "answered". */
 const ASPECT_MARKERS = new Set(["了", "着", "过", "道"]);
 
-/** Hyphenate a four-syllable Han word 2+2: wǔwèi-záchén. */
-function joinOneWord(pieces: readonly string[], allHan: boolean): string {
-  if (!allHan || pieces.length !== 4) return pieces.join("");
-  return `${pieces[0]}${pieces[1]}-${pieces[2]}${pieces[3]}`;
+function joinOneWord(pieces: readonly string[]): string {
+  // GB/T 16159 separates inner a/e/o syllables (Xī’ān). Length alone
+  // doesn't show where an idiom has an internal word boundary.
+  return pieces.map((piece, index) =>
+    index > 0 && /^[aeo]/u.test(piece.normalize("NFD")) ? `'${piece}` : piece,
+  ).join("");
 }

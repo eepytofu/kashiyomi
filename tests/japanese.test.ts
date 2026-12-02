@@ -34,11 +34,6 @@ function token(
     end: start + surface.length,
     readingKana,
     partOfSpeech,
-    morphologyFeatures: [],
-    baseForm: surface,
-    conjugationType: "",
-    conjugationForm: "",
-    oov: false,
     rawPos,
   };
 }
@@ -241,11 +236,11 @@ test("sokuon carries across token boundaries", () => {
   assert.equal(romaji, "mawatte");
 });
 
-test("line-final sokuon still voices as t", () => {
+test("a line-final sokuon does not invent a consonant", () => {
   const line = "あっ";
   const tokens = [token("あっ", 0, "アッ", "other")];
   const { romaji } = annotateJapaneseLine(line, tokens);
-  assert.equal(romaji, "at");
+  assert.equal(romaji, "a");
 });
 
 test("the topic particle は voices as wa", () => {

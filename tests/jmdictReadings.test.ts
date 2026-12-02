@@ -7,7 +7,6 @@ function token(
   surface: string,
   start: number,
   readingKana: string,
-  baseForm = surface,
 ): AnalyzerToken {
   return {
     surface,
@@ -15,11 +14,6 @@ function token(
     end: start + surface.length,
     readingKana,
     partOfSpeech: "noun",
-    morphologyFeatures: [],
-    baseForm,
-    conjugationType: "",
-    conjugationForm: "",
-    oov: false,
     rawPos: [],
   };
 }
@@ -74,7 +68,7 @@ test("an inflected surface is left alone", () => {
   // JMdict lists lemmas: for 走り抜け it holds はしりぬける. Filling only
   // abstentions already prevents this, but the case is pinned because any
   // future override rule would have to handle it.
-  const tokens = [token("走り抜け", 0, "ハシリヌケ", "走り抜ける")];
+  const tokens = [token("走り抜け", 0, "ハシリヌケ")];
   const got = applyJmdictReadings(tokens, readings);
   assert.equal(got[0]!.readingKana, "ハシリヌケ");
 });

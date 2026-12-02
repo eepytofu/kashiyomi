@@ -44,10 +44,9 @@ test("parses arrays wrapped in code fences or prose", () => {
   assert.deepEqual(parseTranslationResponse('Here you go: ["one", "two"]', 2), ["one", "two"]);
 });
 
-test("strips echoed line numbering", () => {
-  assert.deepEqual(parseTranslationResponse('["9. 导唱协力：小缘", "10. 出品：拜年纪"]', 2), [
-    "导唱协力：小缘",
-    "出品：拜年纪",
+test("preserves decimal values and intentional numbering", () => {
+  assert.deepEqual(parseTranslationResponse('["3.14 is pi", "2. Keep me"]', 2), [
+    "3.14 is pi", "2. Keep me",
   ]);
 });
 
@@ -70,6 +69,7 @@ test("cache key changes with any configuration input", () => {
   assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m2", "English", ""));
   assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m1", "Indonesian", ""));
   assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m1", "English", "poetic"));
+  assert.notEqual(base, translationCacheKey(["a", "b"], "openai", "m1", "English", "", {}, "https://example.invalid"));
 });
 
 test("sanitizeSongContext strips controls, newlines and quotes, then caps length", () => {

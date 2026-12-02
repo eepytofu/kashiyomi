@@ -11,11 +11,12 @@ import {
 } from "../src/engine/translationCache.ts";
 
 function memoryStorage(options: { maxBytes?: number } = {}): CacheStorage & { raw(): string | null } {
-  let store = new Map<string, string>();
+  const store = new Map<string, string>();
   return {
     getItem: (key) => store.get(key) ?? null,
     setItem: (key, value) => {
-      if (options.maxBytes !== undefined && value.length > options.maxBytes) {
+      const bytes = [...store].reduce((total, [name, body]) => total + (name === key ? 0 : body.length), value.length);
+      if (options.maxBytes !== undefined && bytes > options.maxBytes) {
         throw new Error("QuotaExceededError");
       }
       store.set(key, value);
@@ -23,6 +24,7 @@ function memoryStorage(options: { maxBytes?: number } = {}): CacheStorage & { ra
     removeItem: (key) => {
       store.delete(key);
     },
+    keys: () => [...store.keys()],
     raw: () => store.get(CACHE_KEY) ?? null,
   };
 }
@@ -41,33 +43,25 @@ test("misses on unknown keys and line-count mismatch", () => {
 });
 
 test("entries never expire, however old", () => {
-  // There was a 90-day TTL. It could not prevent staleness — the key already
-  // covers model, target language and prompt, so a changed setting is a
-  // different key — and growth is the cap's job. All it did was re-charge the
-  // user for a song they still play. Clear in the settings panel is the
-  // on-demand escape hatch, and it is free.
   const storage = memoryStorage();
-  const t0 = 1_000_000;
-  const tenYears = 10 * 365 * 24 * 60 * 60 * 1000;
-  cachePut(storage, "song-a", ["one"], t0);
-  assert.deepEqual(cacheGet(storage, "song-a", 1, t0 + tenYears), ["one"]);
+  cachePut(storage, "song-a", ["one"]);
+  assert.deepEqual(cacheGet(storage, "song-a", 1), ["one"]);
   assert.equal(cacheCount(storage), 1);
 });
 
 test("a hit refreshes eviction order so it survives eviction", () => {
   const storage = memoryStorage();
-  let now = 1_000;
-  cachePut(storage, "oldest", ["x"], now);
+  cachePut(storage, "oldest", ["x"]);
   for (let i = 0; i < CACHE_CAP - 1; i++) {
-    cachePut(storage, `filler-${i}`, ["x"], ++now);
+    cachePut(storage, `filler-${i}`, ["x"]);
   }
   // Touch the oldest entry, then overflow the cap by one.
-  cacheGet(storage, "oldest", 1, ++now);
-  cachePut(storage, "newcomer", ["x"], ++now);
+  cacheGet(storage, "oldest", 1);
+  cachePut(storage, "newcomer", ["x"]);
   assert.equal(cacheCount(storage), CACHE_CAP);
-  assert.deepEqual(cacheGet(storage, "oldest", 1, ++now), ["x"], "touched entry should survive");
+  assert.deepEqual(cacheGet(storage, "oldest", 1), ["x"], "touched entry should survive");
   assert.equal(
-    cacheGet(storage, "filler-0", 1, ++now),
+    cacheGet(storage, "filler-0", 1),
     undefined,
     "untouched oldest should be evicted",
   );
@@ -75,8 +69,7 @@ test("a hit refreshes eviction order so it survives eviction", () => {
 
 test("cap is enforced", () => {
   const storage = memoryStorage();
-  let now = 0;
-  for (let i = 0; i < CACHE_CAP + 25; i++) cachePut(storage, `s-${i}`, ["x"], ++now);
+  for (let i = 0; i < CACHE_CAP + 25; i++) cachePut(storage, `s-${i}`, ["x"]);
   assert.equal(cacheCount(storage), CACHE_CAP);
 });
 
@@ -93,8 +86,7 @@ test("clearing empties the cache", () => {
 test("quota pressure sheds old entries instead of losing everything", () => {
   // Small budget: writing many entries eventually exceeds it.
   const storage = memoryStorage({ maxBytes: 400 });
-  let now = 0;
-  for (let i = 0; i < 30; i++) cachePut(storage, `s-${i}`, [`line-${i}`], ++now);
+  for (let i = 0; i < 30; i++) cachePut(storage, `s-${i}`, [`line-${i}`]);
   const count = cacheCount(storage);
   assert.ok(count > 0, "cache should retain something after quota pressure");
   assert.ok(count < 30, "cache should have shed entries under quota pressure");
@@ -106,5 +98,7 @@ test("corrupt cache data is ignored", () => {
   storage.setItem(CACHE_KEY, "{not json");
   assert.equal(cacheCount(storage), 0);
   cachePut(storage, "song-a", ["one"]);
+  storage.setItem(CACHE_KEY + ":bad-song", '{"at":1}');
+  assert.equal(cacheGet(storage, "bad-song", 1), undefined);
   assert.deepEqual(cacheGet(storage, "song-a", 1), ["one"]);
 });

@@ -9,6 +9,29 @@ import { scriptForFont, type ScriptLang } from "../engine/scriptLang.ts";
 import { MARK_ATTR, ROW_CLASS, SRC_ATTR } from "./render.ts";
 const LYRIC_ROOTS = ["ul.lyric", 'ul[class*="lyric"]', ".lyric-scroll"];
 const LYRIC_ROOT_SELECTOR = LYRIC_ROOTS.join(", ");
+const annotatedChildren = new WeakMap<HTMLElement, readonly ChildNode[]>();
+
+export function inLyricRoot(element: Element): boolean {
+  return element.closest(LYRIC_ROOT_SELECTOR) !== null;
+}
+
+function annotationChildren(el: HTMLElement): ChildNode[] {
+  return Array.from(el.childNodes).filter((node) => !isTranslationRow(node));
+}
+
+function isTranslationRow(node: Node): boolean {
+  return node.nodeType === 1 && (node as Element).classList.contains("kashiyomi-tx");
+}
+
+function stillOwnsLine(el: HTMLElement): boolean {
+  const previous = annotatedChildren.get(el);
+  if (!previous) return false;
+  let i = 0;
+  for (const node of el.childNodes) {
+    if (!isTranslationRow(node) && previous[i++] !== node) return false;
+  }
+  return i === previous.length;
+}
 
 export function findLineElements(): HTMLElement[] {
   for (const [index, root] of LYRIC_ROOTS.entries()) {
@@ -74,7 +97,7 @@ function renderedText(el: HTMLElement): string {
 export function sourceText(el: HTMLElement): string {
   const rendered = renderedText(el);
   const remembered = el.getAttribute(SRC_ATTR);
-  if (remembered !== null && el.getAttribute(MARK_ATTR) === rendered) return remembered;
+  if (remembered !== null && el.getAttribute(MARK_ATTR) === rendered && stillOwnsLine(el)) return remembered;
   return rendered;
 }
 
@@ -85,11 +108,30 @@ export function sourceText(el: HTMLElement): string {
 export function markAnnotated(el: HTMLElement, source: string, rendered = source): void {
   el.setAttribute(MARK_ATTR, rendered);
   el.setAttribute(SRC_ATTR, source);
+  annotatedChildren.set(el, annotationChildren(el));
 }
 
 /** True when the line is already annotated from exactly this source text. */
 export function isAnnotatedFrom(el: HTMLElement, source: string): boolean {
-  return el.getAttribute(SRC_ATTR) === source && el.hasAttribute(MARK_ATTR);
+  return el.getAttribute(SRC_ATTR) === source && el.hasAttribute(MARK_ATTR) && stillOwnsLine(el);
+}
+
+export function clearAnnotation(el: HTMLElement): void {
+  const source = el.getAttribute(SRC_ATTR);
+  if (source !== null && stillOwnsLine(el) && renderedText(el) === el.getAttribute(MARK_ATTR)) {
+    if (source !== el.getAttribute(MARK_ATTR) || el.querySelector(`.${ROW_CLASS}, ruby.kashiyomi-ruby`)) {
+      el.textContent = source;
+    }
+  } else if (source !== null) {
+    for (const row of el.querySelectorAll(`.${ROW_CLASS}`)) row.remove();
+    for (const ruby of el.querySelectorAll("ruby.kashiyomi-ruby")) {
+      ruby.querySelector("rt")?.remove();
+      ruby.replaceWith(...ruby.childNodes);
+    }
+  }
+  annotatedChildren.delete(el);
+  el.removeAttribute(MARK_ATTR);
+  el.removeAttribute(SRC_ATTR);
 }
 
 /**
@@ -98,15 +140,7 @@ export function isAnnotatedFrom(el: HTMLElement, source: string): boolean {
  */
 export function clearAnnotations(): void {
   for (const el of document.querySelectorAll<HTMLElement>(`[${MARK_ATTR}]`)) {
-    const source = el.getAttribute(SRC_ATTR);
-    // Only restore when the element still shows what we rendered. If NetEase
-    // has since replaced the line, its own text is already there and is newer
-    // than anything we remembered.
-    if (source !== null && renderedText(el) === el.getAttribute(MARK_ATTR)) {
-      el.textContent = source;
-    }
-    el.removeAttribute(MARK_ATTR);
-    el.removeAttribute(SRC_ATTR);
+    clearAnnotation(el);
   }
 }
 

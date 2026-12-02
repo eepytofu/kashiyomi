@@ -74,12 +74,12 @@ test("a single-kanji word at the end of a kana line is still a reading", () => {
   assert.deepEqual(hints, [{ start: 3, end: 4, reading: "あかり" }]);
 });
 
-test("real context before the word defeats the chant rejection", () => {
-  // 勝負服(はっはっ) alone is a chant echo; the same word after kanji is a
-  // genuine reading, so the rule must look at what precedes it.
-  const { displayText, hints } = projectReadingHints("僕の勝負服(はっはっ)");
-  assert.equal(displayText, "僕の勝負服");
-  assert.deepEqual(hints, [{ start: 2, end: 5, reading: "はっはっ" }]);
+test("a multi-kanji word can have a line-final authored reading", () => {
+  assert.deepEqual(projectReadingHints("青空(そら)"), {
+    displayText: "青空",
+    hints: [{ start: 0, end: 2, reading: "そら" }],
+  });
+  assert.deepEqual(projectReadingHints("僕の勝負服(はっはっ)").hints, []);
 });
 
 test("rejects non-kana parentheticals", () => {

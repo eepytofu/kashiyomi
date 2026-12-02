@@ -18,11 +18,6 @@ export type CjkDocumentContext = {
    * so those Han lines are Chinese rather than kanji-only Japanese.
    */
   readonly bilingual: boolean;
-  /**
-   * The player is showing Chinese translations for at least some lines, which
-   * makes their presence per line meaningful evidence.
-   */
-  readonly hasTranslations: boolean;
 };
 
 /**
@@ -87,8 +82,7 @@ function hanCount(line: string): number {
  * modern lyrics, but classical or literary lines (無可奈何花落去) contain
  * none, which is why the document context matters too.
  */
-function hasChineseVocabulary(rawLine: string): boolean {
-  const line = normalizeForDetection(rawLine);
+function hasChineseVocabulary(line: string): boolean {
   for (const ch of line) {
     if (CHINESE_MARKERS.has(ch)) return true;
   }
@@ -112,50 +106,38 @@ export function resolveDocumentBranch(lines: readonly string[]): CjkDocumentBran
   return resolveDocumentContext(lines).branch;
 }
 
-export function resolveDocumentContext(
-  lines: readonly string[],
-  translationStates: readonly LineTranslationState[] = [],
-): CjkDocumentContext {
-  // Composition: how much of the song is kana-bearing versus kana-free. A
-  // repeated chorus really is more of the document, so this counts every
-  // occurrence.
+export function resolveDocumentContext(lines: readonly string[]): CjkDocumentContext {
+  const occurrences = new Map<string, number>();
+  for (const line of lines) occurrences.set(line, (occurrences.get(line) ?? 0) + 1);
   let kanaLines = 0;
   let hanOnlyLines = 0;
-  for (const line of lines) {
-    const text = textForScript(line);
-    if (hasKana(text)) kanaLines += 1;
-    else if (hasHan(text)) hanOnlyLines += 1;
-  }
-
-  // Evidence of a *second language* is counted over distinct lines instead. A
-  // chorus line repeated four times is one piece of evidence, not four.
-  // Counting repeats let 千本桜's chorus make the song look bilingual.
   let distinctKanaLines = 0;
   let longHanOnlyLines = 0;
   let chineseEvidenceLines = 0;
-  for (const rawLine of new Set(lines)) {
+  let japaneseEvidenceLines = 0;
+  // Repeats count toward the song's composition, not as new language evidence.
+  for (const [rawLine, count] of occurrences) {
     const line = textForScript(rawLine);
     if (hasKana(line)) {
+      kanaLines += count;
       distinctKanaLines += 1;
       continue;
     }
     if (!hasHan(line)) continue;
+    hanOnlyLines += count;
     const chinese = looksChinese(line);
+    const japanese = hasJapaneseOnlyGlyphs(line);
     if (chinese) chineseEvidenceLines += 1;
-    // A line showing Japanese orthography is evidence of a Japanese song, not
-    // of a second language, so it must not count unless it also carries
-    // positive Chinese evidence.
-    if (
-      chinese ||
-      (!hasJapaneseOnlyGlyphs(line) && hanCount(line) >= HAN_RUN_CHINESE_LENGTH)
-    ) {
+    else if (japanese) japaneseEvidenceLines += 1;
+    if (chinese || (!japanese && hanCount(line) >= HAN_RUN_CHINESE_LENGTH)) {
       longHanOnlyLines += 1;
     }
   }
 
   let branch: CjkDocumentBranch;
   if (kanaLines === 0 && hanOnlyLines === 0) branch = undefined;
-  else if (hanOnlyLines >= kanaLines * 2) branch = "chinese";
+  else if (kanaLines === 0 && japaneseEvidenceLines > chineseEvidenceLines) branch = "japanese";
+  else if (chineseEvidenceLines > japaneseEvidenceLines && hanOnlyLines >= kanaLines * 2) branch = "chinese";
   else if (kanaLines >= 1) branch = "japanese";
   else branch = "chinese";
 
@@ -164,14 +146,10 @@ export function resolveDocumentContext(
   // of kana-free lines.
   const bilingual =
     distinctKanaLines >= 2 && chineseEvidenceLines >= 1 && longHanOnlyLines >= 2;
-  const hasTranslations = translationStates.some((state) => state === "translated");
-  return { branch, bilingual, hasTranslations };
+  return { branch, bilingual };
 }
 
-/**
- * Route one line, strongest evidence first. NetEase's translation (译) beats glyph guesses because
- * it's the player's own call per line.
- */
+/** Route strong language cues before guessing from a sibling or the rest of the song. */
 export function resolveLineRoute(
   rawLine: string,
   doc: CjkDocumentBranch | CjkDocumentContext,
@@ -180,10 +158,8 @@ export function resolveLineRoute(
   const context: CjkDocumentContext =
     typeof doc === "object" && doc !== null
       ? doc
-      : { branch: doc, bilingual: false, hasTranslations: false };
-  // Accepted reading hints are markup, so their kana doesn't count. 如果天(そら) is rejected as a
-  // chant, so its kana does count.
-  const line = textForScript(rawLine);
+      : { branch: doc, bilingual: false };
+  const { displayText: line, hints } = projectReadingHints(normalizeForDetection(rawLine));
   const kana = hasKana(line);
   const han = hasHan(line);
   if (!kana && !han) return undefined;
@@ -191,13 +167,15 @@ export function resolveLineRoute(
   // (すみません). That is not a Japanese sentence: the Han is read as
   // Mandarin and the kana as romaji. Kana between Han, a second kana run,
   // or as much kana as Han is still a Japanese line.
-  if (kana && han && context.branch === "chinese" && isEdgeKanaLoan(line)) return "mixed";
+  if (kana && han && context.branch === "chinese" && isEdgeKanaLoan(line) && looksChinese(line)) return "mixed";
   if (kana) return "japanese";
-  // If NCM is translating this song, whether this line got a translation beats any glyph guess.
-  if (context.hasTranslations && translation === "translated") return "japanese";
-  if (context.hasTranslations && translation === "untranslated") return "chinese";
-  if (looksChinese(line)) return "chinese";
+  if (hasChineseVocabulary(line)) return "chinese";
   if (hasJapaneseOnlyGlyphs(line)) return "japanese";
+  if (hints.length > 0 && !hasChineseOnlyGlyphs(line)) return "japanese";
+  // A sibling supports Japanese in an otherwise Japanese song, including
+  // uploads with simplified glyphs. Its absence is not evidence of Mandarin.
+  if (translation === "translated" && context.branch === "japanese") return "japanese";
+  if (hasChineseOnlyGlyphs(line)) return "chinese";
   if (context.bilingual && hanCount(line) >= HAN_RUN_CHINESE_LENGTH) return "chinese";
   return context.branch ?? "chinese";
 }
@@ -269,7 +247,10 @@ function interiorScript(text: string): "han" | "kana" | "other" {
  * each kana run. Leading punctuation is kept, and each bracket stays with
  * the run it belongs to. Accepted reading hints are removed first.
  */
-export function projectMixedLineReading(text: string, options: PinyinOptions): string {
+export function projectMixedLineReading(
+  text: string,
+  options: PinyinOptions & { pinyin?: boolean; romaji?: boolean },
+): string {
   const line = textForScript(text);
   const parts: string[] = [];
   let kind: "han" | "kana" | undefined;
@@ -282,6 +263,8 @@ export function projectMixedLineReading(text: string, options: PinyinOptions): s
     kind = undefined;
     run = "";
     if (script === undefined || value === "") return;
+    if (script === "han" && options.pinyin === false) return;
+    if (script === "kana" && options.romaji === false) return;
     const reading = script === "han" ? romanizeMandarin(value, options) : kanaToRomaji(value);
     const trimmed = reading.trim();
     if (trimmed !== "") parts.push(trimmed);

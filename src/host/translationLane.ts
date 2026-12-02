@@ -10,28 +10,38 @@ import { log } from "./log.ts";
 
 export type OriginalLine = { el: HTMLElement; text: string };
 
-let txAbort: AbortController | undefined;
-let txDocKey = "";
-const txByText = new Map<string, string>();
+const REQUEST_TIMEOUT_MS = 60_000;
+type SongTranslation = {
+  key: string;
+  controller?: AbortController;
+  rows?: readonly string[];
+};
+let current: SongTranslation | undefined;
 
 /** Forget the current song's translation state (call when AI settings change). */
 export function resetTranslation(): void {
-  txAbort?.abort();
-  txAbort = undefined;
-  txDocKey = "";
-  txByText.clear();
+  current?.controller?.abort();
+  current = undefined;
 }
 
-function attachTranslationRows(originals: readonly OriginalLine[]): void {
-  if (txByText.size === 0) return;
+export function stopPendingTranslation(): void {
+  // Keep the current song handled so clearing storage doesn't send it again.
+  current?.controller?.abort();
+}
+
+function attachTranslationRows(originals: readonly OriginalLine[], rows: readonly string[] | undefined): void {
   // The row sits inside the lyric <p>, so without its own lang it inherits the lyric's script
   // (a Chinese translation would appear in a Japanese font). Tag from what came back; the
   // target setting is only a fallback.
   const targetFallback = targetLangScript(getSettings().aiTargetLang);
-  for (const { el, text } of originals) {
-    const translated = txByText.get(text);
-    if (!translated) continue;
-    if (el.querySelector(".kashiyomi-tx")) continue;
+  for (const [index, { el }] of originals.entries()) {
+    const translated = rows?.[index];
+    const existing = el.querySelector(".kashiyomi-tx");
+    if (!translated) {
+      existing?.remove();
+      continue;
+    }
+    if (existing?.textContent === translated) continue;
     // The row is shown even when NCM is displaying its own 译 for this line.
     const row = document.createElement("div");
     row.className = `${ROW_CLASS} kashiyomi-tx`;
@@ -40,7 +50,8 @@ function attachTranslationRows(originals: readonly OriginalLine[]): void {
     // it takes the reading-row font like every other Latin row.
     const lang = labelScript(translated, targetFallback);
     if (lang !== undefined) row.setAttribute("lang", lang);
-    el.appendChild(row);
+    if (existing) existing.replaceWith(row);
+    else el.appendChild(row);
   }
 }
 
@@ -52,29 +63,39 @@ function attachTranslationRows(originals: readonly OriginalLine[]): void {
 export function maybeTranslate(
   originals: readonly OriginalLine[],
   onTranslated: () => void,
-): void {
-  attachTranslationRows(originals);
+): (() => void) | undefined {
   const settings = getSettings();
-  if (!settings.aiAutoTranslate || !translationConfigured()) return;
-  if (originals.length < 2) return;
-  const texts = originals.map((entry) => entry.text);
-  const docKey = texts.join("\n");
-  if (docKey === txDocKey) return; // already translated, in flight, or failed once
-  txDocKey = docKey;
-  txAbort?.abort();
-  const controller = new AbortController();
-  txAbort = controller;
-  const meta = readTrackMeta();
-  void (async () => {
-    const translated = await translateSong(texts, meta, controller.signal);
-    if (!translated || controller.signal.aborted) return;
-    txByText.clear();
-    for (let i = 0; i < texts.length; i++) {
-      const source = texts[i]!;
-      const target = translated[i] ?? "";
-      if (shouldDisplayTranslation(source, target)) txByText.set(source, target);
+  if (!settings.aiAutoTranslate || !translationConfigured() || originals.length < 2) {
+    if (current) {
+      resetTranslation();
+      attachTranslationRows(originals, undefined);
     }
-    log.info(`translation ready for ${txByText.size} lines`);
-    onTranslated();
-  })();
+    return undefined;
+  }
+  const texts = originals.map((entry) => entry.text);
+  const meta = readTrackMeta();
+  const key = JSON.stringify([meta.title, meta.artist, texts]);
+  if (current?.key !== key) {
+    resetTranslation();
+    const controller = new AbortController();
+    const request: SongTranslation = { key, controller };
+    current = request;
+    attachTranslationRows(originals, undefined);
+    const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    void translateSong(texts, meta, controller.signal).then((translated) => {
+      if (!translated || controller.signal.aborted || current !== request) return;
+      request.rows = translated.map((target, index) => shouldDisplayTranslation(texts[index]!, target) ? target : "");
+      log.info(`translation ready for ${request.rows.filter(Boolean).length} lines`);
+      onTranslated();
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) log.warn("translation failed", error);
+    }).finally(() => {
+      window.clearTimeout(timeout);
+      request.controller = undefined;
+    });
+  }
+  const song = current;
+  return () => {
+    if (current === song) attachTranslationRows(originals, song.rows);
+  };
 }

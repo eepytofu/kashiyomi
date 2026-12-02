@@ -1,0 +1,32 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { Window } from "happy-dom";
+import { dictionaryListenerCount } from "../src/host/dictionary.ts";
+import { paintWithDictionary, watchPanelLifecycle } from "../src/host/configPanel/lifecycle.ts";
+
+test("the settings panel only listens to dictionary changes while the manager is open", async (t) => {
+  const window = new Window();
+  const { document, MutationObserver } = window;
+  Object.assign(globalThis, { document, MutationObserver });
+  t.after(() => window.happyDOM.close());
+  const root = document.createElement("div");
+  const manager = document.createElement("div");
+  manager.className = "better-ncm-manager ncmm-show";
+  document.body.appendChild(manager);
+  paintWithDictionary(() => {});
+  paintWithDictionary(() => {});
+  watchPanelLifecycle(root as unknown as HTMLElement);
+  manager.appendChild(root);
+  const flush = () => window.happyDOM.whenAsyncComplete();
+  await flush();
+  assert.equal(dictionaryListenerCount(), 1);
+  manager.classList.remove("ncmm-show");
+  await flush();
+  assert.equal(dictionaryListenerCount(), 0);
+  manager.classList.add("ncmm-show");
+  await flush();
+  assert.equal(dictionaryListenerCount(), 1);
+  manager.remove();
+  await flush();
+  assert.equal(dictionaryListenerCount(), 0);
+});

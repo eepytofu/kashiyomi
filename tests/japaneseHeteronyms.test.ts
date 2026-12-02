@@ -3,16 +3,7 @@ import { test } from "node:test";
 import { applyHeteronymDefaults } from "../src/engine/japaneseHeteronyms.ts";
 import type { AnalyzerToken } from "../src/engine/tokens.ts";
 
-/**
- * Readings here are what `analyze` really returns, not what reads well.
- * Sudachi gives ワタクシ for every bare 私 and ナン for every bare 何 — that is
- * the input this module exists to correct, so inventing gentler tokens would
- * be testing a situation that never occurs.
- *
- * 私 is cited from Bad Apple!! (twelve of twelve in the wider corpus, six
- * in 27 lines of that song). The 何 cases and 空は are constructed around
- * the analyzer's actual readings, not lyric captures.
- */
+// Constructed cases use the readings returned by Sudachi Full.
 function token(surface: string, readingKana: string, start = 0): AnalyzerToken {
   return {
     surface,
@@ -20,32 +11,15 @@ function token(surface: string, readingKana: string, start = 0): AnalyzerToken {
     end: start + surface.length,
     readingKana,
     partOfSpeech: "pronoun",
-    morphologyFeatures: [],
-    baseForm: surface,
-    conjugationType: "",
-    conjugationForm: "",
     rawPos: ["代名詞"],
-    oov: false,
   };
 }
 
 const readings = (tokens: readonly AnalyzerToken[]) =>
   applyHeteronymDefaults(tokens).map((t) => t.readingKana);
 
-test("a lone 私 reads わたし, never the formal わたくし", () => {
-  // Bad Apple!! lands this six times in 27 lines; 12 of 12 in the wider corpus.
-  for (const next of ["は", "が", "の", "から"]) {
-    assert.deepEqual(
-      readings([token("私", "ワタクシ"), token(next, "ハ", 1)])[0],
-      "ワタシ",
-      `私${next}`,
-    );
-  }
-  assert.deepEqual(readings([token("私", "ワタクシ")])[0], "ワタシ", "line-final");
-});
-
-test("私たち is left alone, because it never arrives as a lone 私", () => {
-  assert.deepEqual(readings([token("私たち", "ワタシタチ")]), ["ワタシタチ"]);
+test("an explicit formal reading isn't forced into a different register", () => {
+  assert.deepEqual(readings([token("私", "ワタクシ")]), ["ワタクシ"]);
 });
 
 test("何 assimilates to a following coronal and stays なん", () => {

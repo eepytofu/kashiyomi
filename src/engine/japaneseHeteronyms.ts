@@ -1,10 +1,6 @@
-// Corrects readings where SudachiDict's single entry for a character is the
-// wrong one for song lyrics.
+// Sudachi has one reading for bare 何, even in the constructions read なに.
 
 import type { AnalyzerToken } from "./tokens.ts";
-
-/** 私 alone reads わたし, not わたくし. */
-const WATASHI = "ワタシ";
 
 /** 何 reads なん before a coronal, なに everywhere else. */
 const NANI = "ナニ";
@@ -39,7 +35,6 @@ function correctedReading(
   token: AnalyzerToken,
   next: AnalyzerToken | undefined,
 ): string | undefined {
-  if (token.surface === "私" && token.readingKana !== WATASHI) return WATASHI;
   if (token.surface !== "何" || token.readingKana !== NAN) return undefined;
   const following = [...(next?.surface ?? "")][0] ?? "";
   // Nothing after it is a bare interrogative: 何？ is なに.

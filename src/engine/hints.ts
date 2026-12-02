@@ -23,8 +23,8 @@ export type HintProjection = {
 const HINT_PATTERN =
   /([\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,8})[（(]([ぁ-ゖァ-ヺー]{1,24})[）)]/gu;
 
-const DECORATION_ONLY = /^[\s\p{P}\p{S}]*$/u;
-const KANA_ONLY_LOOSE = /^[ぁ-ゖァ-ヺー\s\p{P}\p{S}]*$/u;
+// Backing vocals like はっはっ aren't readings of the preceding kanji.
+const REPEATED_CHANT = /^([ぁ-ゖ]+っ)\1$/u;
 
 /** Extract authored reading hints from a lyric line. */
 export function projectReadingHints(line: string): HintProjection {
@@ -70,20 +70,8 @@ function* acceptedHints(line: string): Generator<AcceptedHint> {
     const [full, kanji, okurigana, reading] = match as unknown as [string, string, string, string];
     const word = kanji + okurigana;
     const index = match.index;
-    if (okurigana !== "" && !kataToHira(reading).endsWith(kataToHira(okurigana))) {
-      continue;
-    }
-    const tail = line.slice(index + full.length);
-    if (DECORATION_ONLY.test(tail) && isChantContext(line, index, word)) {
-      continue;
-    }
+    const hira = kataToHira(reading);
+    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;
     yield { full, word, reading, index };
   }
-}
-
-// A bracketed kana reading at the end of the line is a chant echo, not a reading, when the word
-// is two or more characters and everything before it is kana (or empty).
-function isChantContext(line: string, matchIndex: number, word: string): boolean {
-  const before = line.slice(0, matchIndex);
-  return KANA_ONLY_LOOSE.test(before) && word.length >= 2;
 }

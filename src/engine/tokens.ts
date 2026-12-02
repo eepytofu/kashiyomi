@@ -17,11 +17,7 @@ export type AnalyzerToken = {
     | "particle"
     | "suffix"
     | "other";
-  readonly morphologyFeatures: readonly string[];
-  readonly baseForm: string;
-  readonly conjugationType: string;
-  readonly conjugationForm: string;
-  readonly oov: boolean;
+  /** Top-level and immediate secondary Sudachi POS used for romaji spacing. */
   readonly rawPos: readonly string[];
 };
 

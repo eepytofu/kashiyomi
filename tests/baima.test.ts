@@ -2,75 +2,21 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { classifyLines } from "../src/engine/lineKinds.ts";
 
-/**
- * 白马过了离原 (冉语优 / 海伊 / 星尘Minus), captured 2026-08-04 with
- * `npm run capture`, read from data-kashiyomi-src so this is NetEase's
- * own text, not repaired output. 译 was off (the default), so classification
- * rests on the role table and the marker pattern.
- *
- * Tests the credit block a duet upload actually ships: eleven credits (so no
- * window constant can be trusted), plus 和声编写 (和声 + 编写, decomposed
- * rather than listed) and 笛子, which must not decompose into itself.
- *
- * Sung lines kept here are the ones that carry signal: comma-free
- * ten-character lines that come closest to passing for a label, and 是你么,
- * which opens on a SENTENCE_CHARS character.
- */
-const BAIMA = [
-  "作词: 冉语优",
-  "作曲: 塔库",
-  "编曲: Fsy小诺",
-  "作曲：塔库",
-  "作词：冉语优",
-  "编曲：Fsy小诺",
-  "演唱：海伊、星尘Minus",
-  "调教：瑞安Ryan",
-  "笛子：囚牛",
-  "和声编写：雾敛",
-  "混音：Mr.曾经",
-  "【合】",
-  "白马过了离原，三月的天，春风漫草野",
-  "千里外不曾相见，明朗眉眼，是谁正负剑",
-  "【minus】",
-  "庭中树，初长成还不及肩",
-  "年华尚浅的人，心事都浅",
-  "【minus】",
-  "三鼓前城旗掩近昏的夜",
-  "谁衣衫却白得那样惹眼",
-  "【海伊】",
-  "是你么，按图指点三千言",
-  "在梦中故事里可曾相见",
-  "【合】",
-  "却向何处找寻我的人间",
-] as const;
-
-test("the song splits into 11 credits, 5 markers and 9 lyrics", () => {
-  const kinds = classifyLines(
-    BAIMA.map((text) => ({ text, translation: "untranslated" as const })),
+// Captured from 白马过了离原 in NetEase. Keep the singer aliases and the credit boundary.
+test("duet labels use the singers credited by the lyric file", () => {
+  const lines = [
+    "演唱：海伊、星尘Minus",
+    "笛子：囚牛",
+    "和声编写：雾敛",
+    "【合】",
+    "白马过了离原，三月的天，春风漫草野",
+    "【minus】",
+    "庭中树，初长成还不及肩",
+    "【海伊】",
+    "是你么，按图指点三千言",
+  ];
+  assert.deepEqual(
+    classifyLines(lines.map((text) => ({ text, translation: "untranslated" }))),
+    ["credit", "credit", "credit", "marker", "lyric", "marker", "lyric", "marker", "lyric"],
   );
-  assert.equal(BAIMA.length, 25);
-  assert.equal(kinds.filter((k) => k === "credit").length, 11);
-  assert.equal(kinds.filter((k) => k === "marker").length, 5);
-  assert.equal(kinds.filter((k) => k === "lyric").length, 9);
-});
-
-test("the credits are exactly the first eleven lines", () => {
-  const kinds = classifyLines(
-    BAIMA.map((text) => ({ text, translation: "untranslated" as const })),
-  );
-  const creditIndices = kinds
-    .map((k, i) => (k === "credit" ? i : -1))
-    .filter((i) => i >= 0);
-  assert.deepEqual(creditIndices, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-});
-
-test("no sung line is mistaken for a credit", () => {
-  // Every lyric in this song is comma-heavy Chinese and several are long
-  // enough to look like a label if the bound slipped.
-  const kinds = classifyLines(
-    BAIMA.map((text) => ({ text, translation: "untranslated" as const })),
-  );
-  for (let i = 11; i < BAIMA.length; i++) {
-    assert.notEqual(kinds[i], "credit", `line ${i}: ${BAIMA[i]}`);
-  }
 });

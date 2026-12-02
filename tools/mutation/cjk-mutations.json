@@ -38,15 +38,15 @@
     "id": "dedupe-removed",
     "file": "src/engine/cjk.ts",
     "what": "evidence counted per occurrence again (the 千本桜 bug)",
-    "find": "  for (const rawLine of new Set(lines)) {",
-    "replace": "  for (const rawLine of lines) {"
+    "find": "      longHanOnlyLines += 1;",
+    "replace": "      longHanOnlyLines += count;"
   },
   {
     "id": "jp-glyph-guard-removed-doc",
     "file": "src/engine/cjk.ts",
     "what": "japanese orthography no longer disqualifies a line as second-language evidence",
-    "find": "      (!hasJapaneseOnlyGlyphs(line) && hanCount(line) >= HAN_RUN_CHINESE_LENGTH)",
-    "replace": "      (hanCount(line) >= HAN_RUN_CHINESE_LENGTH)"
+    "find": "(!japanese && hanCount(line) >= HAN_RUN_CHINESE_LENGTH)",
+    "replace": "(hanCount(line) >= HAN_RUN_CHINESE_LENGTH)"
   },
   {
     "id": "looksChinese-false",
@@ -114,30 +114,16 @@
   {
     "id": "translation-below-chinese-evidence",
     "file": "src/engine/cjk.ts",
-    "what": "restore the old rung order: Chinese character evidence outranks translation presence",
-    "find": "  if (context.hasTranslations && translation === \"translated\") return \"japanese\";",
-    "replace": "  if (context.hasTranslations && translation === \"translated\" && !looksChinese(line)) return \"japanese\";"
+    "what": "A Han sibling overrules clear Chinese vocabulary",
+    "find": "  if (hasChineseVocabulary(line)) return \"chinese\";",
+    "replace": "  if (translation === \"translated\" && context.branch === \"japanese\") return \"japanese\";\n  if (hasChineseVocabulary(line)) return \"chinese\";"
   },
   {
     "id": "rung-translated-deleted",
     "file": "src/engine/cjk.ts",
     "what": "translated -> japanese rung removed",
-    "find": "  if (context.hasTranslations && translation === \"translated\") return \"japanese\";",
-    "replace": "  if (false && context.hasTranslations && translation === \"translated\") return \"japanese\";"
-  },
-  {
-    "id": "rung-untranslated-deleted",
-    "file": "src/engine/cjk.ts",
-    "what": "untranslated -> chinese rung removed",
-    "find": "  if (context.hasTranslations && translation === \"untranslated\") return \"chinese\";",
-    "replace": "  if (false && context.hasTranslations && translation === \"untranslated\") return \"chinese\";"
-  },
-  {
-    "id": "rung-translation-ungated",
-    "file": "src/engine/cjk.ts",
-    "what": "untranslated -> chinese even in songs with no translations at all",
-    "find": "  if (context.hasTranslations && translation === \"untranslated\") return \"chinese\";",
-    "replace": "  if (translation === \"untranslated\") return \"chinese\";"
+    "find": "  if (translation === \"translated\" && context.branch === \"japanese\") return \"japanese\";",
+    "replace": "  if (false && translation === \"translated\" && context.branch === \"japanese\") return \"japanese\";"
   },
   {
     "id": "rung-jpglyph-deleted",
@@ -157,22 +143,8 @@
     "id": "rung-chinese-evidence-deleted",
     "file": "src/engine/cjk.ts",
     "what": "positive Chinese evidence rung removed from line routing",
-    "find": "  if (looksChinese(line)) return \"chinese\";",
-    "replace": "  if (false && looksChinese(line)) return \"chinese\";"
-  },
-  {
-    "id": "hasTranslations-forced-true",
-    "file": "src/engine/cjk.ts",
-    "what": "hasTranslations always true",
-    "find": "  const hasTranslations = translationStates.some((state) => state === \"translated\");",
-    "replace": "  const hasTranslations = true;"
-  },
-  {
-    "id": "hasTranslations-forced-false",
-    "file": "src/engine/cjk.ts",
-    "what": "hasTranslations always false",
-    "find": "  const hasTranslations = translationStates.some((state) => state === \"translated\");",
-    "replace": "  const hasTranslations = false;"
+    "find": "  if (hasChineseVocabulary(line)) return \"chinese\";",
+    "replace": "  if (false && hasChineseVocabulary(line)) return \"chinese\";"
   },
   {
     "id": "fallback-japanese",
@@ -180,20 +152,6 @@
     "what": "unknown-branch fallback flips chinese -> japanese",
     "find": "  return context.branch ?? \"chinese\";",
     "replace": "  return context.branch ?? \"japanese\";"
-  },
-  {
-    "id": "doc-branch-chinese-strict",
-    "file": "src/engine/cjk.ts",
-    "what": "chinese branch needs a strictly greater han-only majority",
-    "find": "  else if (hanOnlyLines >= kanaLines * 2) branch = \"chinese\";",
-    "replace": "  else if (hanOnlyLines > kanaLines * 2) branch = \"chinese\";"
-  },
-  {
-    "id": "doc-branch-chinese-ratio",
-    "file": "src/engine/cjk.ts",
-    "what": "document chinese 2:1 advantage drops to 1:1",
-    "find": "  else if (hanOnlyLines >= kanaLines * 2) branch = \"chinese\";",
-    "replace": "  else if (hanOnlyLines >= kanaLines) branch = \"chinese\";"
   },
   {
     "id": "doc-kana-threshold",

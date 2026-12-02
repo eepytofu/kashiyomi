@@ -91,7 +91,7 @@ pub fn handle(raw: &str) -> String {
             resource_dir,
             legacy_preference,
         } => match dictionary::configure(data_dir, resource_dir, legacy_preference) {
-            Ok(_) => ok(dictionary_status()),
+            Ok(()) => ok(dictionary_status()),
             Err(code) => manager_error(code),
         },
         Command::DictionaryStatus => ok(dictionary_status()),

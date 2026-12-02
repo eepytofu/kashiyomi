@@ -14,7 +14,7 @@ function native(overrides: Record<string, unknown> = {}): unknown {
       configured: true,
       installed: [],
       active: null,
-      freeBytes: 900,
+      activeRevision: null,
       operation: null,
       ...overrides,
     },
@@ -54,7 +54,9 @@ test("snapshot validation preserves durable operation phases and never maps idle
 test("snapshot validation rejects duplicate editions and malformed counters", () => {
   const item = { edition: "core", version: "20260723", dictionaryBytes: 10, active: true, pinnedVersion: "20260723", updateAvailable: false };
   assert.equal(parseDictionarySnapshot(native({ installed: [item, item] })), undefined);
-  assert.equal(parseDictionarySnapshot(native({ freeBytes: -1 })), undefined);
+  const revision = "a".repeat(64);
+  assert.equal(parseDictionarySnapshot(native({ activeRevision: revision }))?.activeRevision, revision);
+  assert.equal(parseDictionarySnapshot(native({ activeRevision: "bad" })), undefined);
 });
 
 test("edition states cover first-run, management, update, and dual-install fallback", () => {

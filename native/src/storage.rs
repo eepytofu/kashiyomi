@@ -171,14 +171,15 @@ pub fn reconcile_missing(directory: &Path, manifest: &mut DiskManifest) -> bool 
     manifest.installed.len() != before
 }
 
-pub fn migrate_legacy(
+pub fn discover_legacy(
     directory: &Path,
     preference: Edition,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<DiskManifest, String> {
     let mut manifest = DiskManifest::default();
     for edition in [Edition::Core, Edition::Full] {
-        let legacy = directory.join(format!("system_{}.dic", edition.as_str()));
+        let file = format!("system_{}.dic", edition.as_str());
+        let legacy = directory.join(&file);
         if !legacy.is_file() {
             continue;
         }
@@ -196,20 +197,7 @@ pub fn migrate_legacy(
         } else {
             None
         };
-        let file = final_file_name(edition, version.as_deref().unwrap_or("legacy"), &hash);
-        let target = directory.join(&file);
-        if target.exists() {
-            let target_hash = hash_file(&target, &AtomicBool::new(false), &mut |_, _| {})
-                .map_err(|_| "could not verify migrated dictionary".to_string())?;
-            if !target_hash.eq_ignore_ascii_case(&hash) {
-                return Err("migrated dictionary filename collision".into());
-            }
-            fs::remove_file(&legacy)
-                .map_err(|error| format!("remove legacy duplicate: {error}"))?;
-        } else {
-            fs::rename(&legacy, &target)
-                .map_err(|error| format!("migrate legacy dictionary: {error}"))?;
-        }
+        // Record the file in place. A failed manifest write must leave it discoverable.
         manifest.installed.insert(
             edition,
             InstalledRecord {
@@ -524,18 +512,22 @@ mod tests {
     }
 
     #[test]
-    fn legacy_migration_keeps_unknown_versions_usable_and_respects_preference() {
+    fn legacy_discovery_can_be_retried_when_manifest_commit_fails() {
         let dir = temp_dir("legacy");
         fs::write(dir.join("system_core.dic"), b"old core").unwrap();
         fs::write(dir.join("system_full.dic"), b"old full").unwrap();
-        let manifest = migrate_legacy(&dir, Edition::Full, &mut |_, _| {}).unwrap();
+        let manifest = discover_legacy(&dir, Edition::Full, &mut |_, _| {}).unwrap();
+        fs::create_dir(dir.join(MANIFEST_TEMP)).unwrap();
+        assert!(save_manifest(&dir, &manifest).is_err());
+        let recovered = discover_legacy(&dir, Edition::Full, &mut |_, _| {}).unwrap();
+        assert_eq!(recovered.installed.len(), 2);
+        assert_eq!(recovered.installed[&Edition::Full].file, "system_full.dic");
         assert_eq!(manifest.active, Some(Edition::Full));
         assert_eq!(manifest.installed.len(), 2);
         assert!(manifest
             .installed
             .values()
             .all(|record| record.version.is_none()));
-        assert!(!dir.join("system_core.dic").exists());
         assert!(manifest
             .installed
             .values()

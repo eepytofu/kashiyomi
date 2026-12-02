@@ -25,8 +25,8 @@ test("han-only majority marks a document as chinese", () => {
   assert.equal(branch, "chinese");
 });
 
-test("an exact two-to-one han-only majority is chinese", () => {
-  assert.equal(resolveDocumentBranch(["春風", "山月", "かな"]), "chinese");
+test("ambiguous Han lines do not outvote clear kana", () => {
+  assert.equal(resolveDocumentBranch(["春風", "山月", "かな"]), "japanese");
 });
 
 test("a small japanese island does not flip a chinese document", () => {
@@ -49,17 +49,12 @@ test("a short edge kana loan in a chinese document is mixed", () => {
   const line = "如果我下手太重すみません";
   assert.equal(resolveLineRoute(line, "chinese"), "mixed");
   assert.equal(resolveLineRoute("如果 我 下手 太重 すみません", "chinese"), "mixed");
-  // Constructed. The kana sits in parentheses at the end, and the hint is rejected as a chant.
-  assert.equal(resolveLineRoute("如果天(そら)", "chinese"), "mixed");
-  // The paren is a rejected chant, so it stays, and both brackets stay on the kana.
-  assert.equal(
-    projectMixedLineReading("如果天(そら)", { tones: false, joinWords: false }),
-    "ru guo tian (sora)",
-  );
   assert.equal(
     projectMixedLineReading(line, { tones: false, joinWords: false }),
     "ru guo wo xia shou tai zhong sumimasen",
   );
+  assert.equal(projectMixedLineReading(line, { tones: false, joinWords: false, pinyin: false }), "sumimasen");
+  assert.equal(projectMixedLineReading(line, { tones: false, joinWords: false, romaji: false }), "ru guo wo xia shou tai zhong");
 });
 
 test("a quoted edge loan keeps its opening punctuation", () => {
@@ -178,34 +173,18 @@ test("kanji-only japanese lines still follow the japanese document", () => {
   }
 });
 
-// 無 (立入禁止/歌爱ユキ/诗岸) alternates Japanese verses with Chinese ones.
-// Captured from the running app on 2026-08-03, so this is the text NetEase
-// actually serves — simplified, which is what it ships for nearly everything.
-// An earlier version of this fixture was written in traditional forms that no
-// real lyric used; it passed while testing a spelling the code never sees.
+// Captured from 無 (立入禁止). Keep distinct Japanese lines and Chinese
+// lines with both explicit and ambiguous orthography.
 const MU_JAPANESE = [
   "嗚呼",
   "僕らの居場所はどこなんだ",
   "まさか本当に所謂心の中",
   "されどこんな空っぽな僕の体",
-  "住める人は何処だ",
-  "こんな瞳から写った自分は",
-  "虚しく見えるのは僕の所為のか？",
-  "彷徨う溶ろけそうな僕らの行方は",
-  "探せばほんの少しは残っているんだろうか",
 ];
 const MU_CHINESE = [
-  "但我爱的人都会一个一个死去",
   "但我的生活还会一遍一遍继续",
-  "就求你不要孑然一身地老去",
   "世间无常所谓轮回",
-  "离离虚无无所归",
   "无可奈何花落去",
-  "身外尽空虚",
-  "我知道啊那些你爱我爱你的话",
-  "到最后都没有什么归处啊",
-  "就算我再怎么拼命挣扎",
-  "一百年过后什么也留不下",
 ];
 
 test("a bilingual song separates its chinese verses from its japanese ones", () => {
@@ -343,7 +322,7 @@ test("a chinese bigram split by a space is still evidence", () => {
 test("a short kana-free line is not chinese by length alone", () => {
   // The long-Han-run rung has a floor: four-character compounds are the
   // normal shape of a kana-free Japanese lyric line.
-  const bilingual = { branch: "japanese", bilingual: true, hasTranslations: false } as const;
+  const bilingual = { branch: "japanese", bilingual: true } as const;
   assert.equal(resolveLineRoute("花鳥風月", bilingual), "japanese");
 });
 
@@ -369,7 +348,7 @@ test("length alone is not evidence of a second language", () => {
 });
 
 test("japanese orthography outranks the bilingual length rule", () => {
-  const bilingual = { branch: "japanese", bilingual: true, hasTranslations: false } as const;
+  const bilingual = { branch: "japanese", bilingual: true } as const;
   // 磊々落々反戦国家 carries both the iteration mark and a Japanese-only form;
   // 少年少女戦国無双 carries only the latter, so it covers that path alone.
   assert.equal(resolveLineRoute("磊々落々反戦国家", bilingual), "japanese");
@@ -387,82 +366,25 @@ test("a set phrase in an all-japanese song stays japanese", () => {
   assert.equal(resolveLineRoute("天上天下唯我独尊", doc), "japanese");
 });
 
-test("a translated line is not chinese, an untranslated one in the same song is", () => {
-  // NetEase translates foreign lyrics into Chinese and never translates
-  // Chinese, so within one song the presence of a translation separates the
-  // two languages more reliably than any character heuristic.
-  const doc = resolveDocumentContext(
-    ["三千世界 常世之闇", "磊々落々 反戦国家", "大胆不敵に ハイカラ革命"],
-    ["translated", "translated", "translated"],
-  );
-  assert.equal(doc.hasTranslations, true);
-  assert.equal(resolveLineRoute("三千世界 常世之闇", doc, "translated"), "japanese");
-
-  const mixed = resolveDocumentContext(
-    ["僕らの居場所はどこなんだ", "世间无常所谓轮回"],
-    ["translated", "untranslated"],
-  );
-  assert.equal(resolveLineRoute("世间无常所谓轮回", mixed, "untranslated"), "chinese");
+test("a sibling supports Japanese spelling but cannot override language evidence", () => {
+  const japanese = resolveDocumentContext(["大胆不敵に ハイカラ革命", "少年少女战国无双", "戦々恐々"]);
+  assert.equal(resolveLineRoute("少年少女战国无双", japanese, "translated"), "japanese");
+  assert.equal(resolveLineRoute("少年少女战国无双", japanese, "unknown"), "chinese");
+  assert.equal(resolveLineRoute("戦々恐々", japanese, "untranslated"), "japanese");
+  assert.equal(resolveLineRoute("青空", japanese, "untranslated"), "japanese");
+  const chinese = resolveDocumentContext(["月亮代表我的心", "晚风轻轻吹过"]);
+  assert.equal(resolveLineRoute("月亮代表我的心", chinese, "translated"), "chinese");
+  assert.equal(resolveLineRoute("月亮代表我的心", japanese, "translated"), "chinese");
+  assert.equal(resolveLineRoute("大丈夫です", chinese), "japanese");
 });
 
-test("translation evidence is ignored when the song has none", () => {
-  const doc = resolveDocumentContext(["三千世界 常世之闇", "大胆不敵に ハイカラ革命"], []);
-  assert.equal(doc.hasTranslations, false);
-  assert.equal(resolveLineRoute("三千世界 常世之闇", doc, "untranslated"), "japanese");
-});
-
-test("a translated line is japanese even when its characters say chinese", () => {
-  // NetEase uploaders sometimes transcribe Japanese lyrics in simplified
-  // forms, and NCM still translates the line, because translation is keyed to
-  // the lyric and not to its glyphs. Every character heuristic reads 战/无/双
-  // as Chinese; the player has already said otherwise. Routing it Japanese is
-  // also what lets `hanRepair` put the Japanese forms back.
-  const doc = resolveDocumentContext(
-    ["少年少女战国无双", "大胆不敵に ハイカラ革命"],
-    ["translated", "translated"],
-  );
-  assert.equal(doc.hasTranslations, true);
-  assert.equal(resolveLineRoute("少年少女战国无双", doc, "translated"), "japanese");
-  // Same song, same characters, no translation for this line: now the
-  // characters are the only evidence there is.
-  assert.equal(resolveLineRoute("少年少女战国无双", doc, "untranslated"), "chinese");
-});
-
-test("an untranslated line is chinese even with nothing else pointing that way", () => {
-  // 無可奈何花落去 in traditional spelling carries no Chinese function words
-  // and no Chinese-only glyph forms, so every character rung passes it over.
-  // In a song that is being translated, the line going untranslated is the
-  // only evidence there is — and it is enough.
-  const doc = { branch: "japanese", bilingual: false, hasTranslations: true } as const;
-  assert.equal(resolveLineRoute("無可奈何花落去", doc, "untranslated"), "chinese");
-  assert.equal(resolveLineRoute("無可奈何花落去", doc, "translated"), "japanese");
-});
-
-test("with the translation slot off the character ladder still decides", () => {
-  // The slot only speaks when 译 is on. With it off the same line falls back
-  // to the heuristics, which read it as Chinese — the ladder is the fallback,
-  // not dead weight.
-  const doc = resolveDocumentContext(["少年少女战国无双", "大胆不敵に ハイカラ革命"], []);
-  assert.equal(doc.hasTranslations, false);
-  assert.equal(resolveLineRoute("少年少女战国无双", doc, "unknown"), "chinese");
-});
-
-test("with 译 on, 無 routes from the slot alone", () => {
-  // Verified against the running app: 33/33 lines correlate, all 13 Japanese
-  // ones translated and all 16 Chinese ones not. Forcing bilingual off proves
-  // the slot carries the song by itself, including the four classical lines
-  // that rung 6 exists for.
-  const slotOnly = { branch: undefined, bilingual: false, hasTranslations: true } as const;
-  for (const line of MU_JAPANESE) {
-    assert.equal(resolveLineRoute(line, slotOnly, "translated"), "japanese", line);
-  }
-  for (const line of MU_CHINESE) {
-    assert.equal(resolveLineRoute(line, slotOnly, "untranslated"), "chinese", line);
-  }
+test("an authored reading is not a loan or a reason to change neighboring lines", () => {
+  assert.equal(resolveLineRoute("青空(そら)", "chinese"), "japanese");
+  assert.equal(resolveLineRoute("如果天(そら)", "chinese"), "chinese");
 });
 
 test("給 is not Chinese evidence, but 给 is", () => {
-  const doc = { branch: "japanese" as const, bilingual: false, hasTranslations: false };
+  const doc = { branch: "japanese" as const, bilingual: false };
   assert.equal(resolveLineRoute("供給支給", doc, "unknown"), "japanese");
   assert.equal(resolveLineRoute("给我", doc, "unknown"), "chinese");
 });

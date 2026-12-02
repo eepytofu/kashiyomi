@@ -37,7 +37,7 @@ export type DictionarySnapshot = {
   readonly configured: boolean;
   readonly installed: readonly InstalledDictionary[];
   readonly active?: DictionaryEdition;
-  readonly freeBytes?: number;
+  readonly activeRevision?: string;
   readonly operation?: DictionaryOperation;
   readonly analyzer: { readonly state: AnalyzerState };
 };
@@ -67,7 +67,8 @@ export function parseDictionarySnapshot(value: unknown): DictionarySnapshot | un
   const analyzer = root.analyzer as Record<string, unknown>;
   if (typeof dictionary.configured !== "boolean" || !Array.isArray(dictionary.installed) || !member(ANALYZER_STATES, analyzer.state)) return undefined;
   if (dictionary.active !== null && dictionary.active !== undefined && !edition(dictionary.active)) return undefined;
-  if (dictionary.freeBytes !== null && dictionary.freeBytes !== undefined && !count(dictionary.freeBytes)) return undefined;
+  const activeRevision = dictionary.activeRevision;
+  if (activeRevision !== null && activeRevision !== undefined && (typeof activeRevision !== "string" || !/^[a-f0-9]{64}$/iu.test(activeRevision))) return undefined;
   const installed: InstalledDictionary[] = [];
   const seen = new Set<DictionaryEdition>();
   for (const raw of dictionary.installed) {
@@ -87,7 +88,7 @@ export function parseDictionarySnapshot(value: unknown): DictionarySnapshot | un
     if (raw.errorCode !== null && raw.errorCode !== undefined && !member(ERROR_CODES, raw.errorCode)) return undefined;
     operation = { id: raw.id, kind: raw.kind, edition: edition(raw.edition) ? raw.edition : undefined, state: raw.state, phase: raw.phase, done: raw.done, total: raw.total, cancellable: raw.cancellable, errorCode: member(ERROR_CODES, raw.errorCode) ? raw.errorCode : undefined };
   }
-  return { configured: dictionary.configured, installed, active: edition(dictionary.active) ? dictionary.active : undefined, freeBytes: count(dictionary.freeBytes) ? dictionary.freeBytes : undefined, operation, analyzer: { state: analyzer.state } };
+  return { configured: dictionary.configured, installed, active: edition(dictionary.active) ? dictionary.active : undefined, activeRevision: activeRevision ?? undefined, operation, analyzer: { state: analyzer.state } };
 }
 
 export function installedEdition(snapshot: DictionarySnapshot, edition: DictionaryEdition): InstalledDictionary | undefined {

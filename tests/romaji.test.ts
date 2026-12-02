@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { kanaToRomaji, tokenRomaji } from "../src/engine/romaji.ts";
+import { kanaToRomaji } from "../src/engine/romaji.ts";
 
 // Constructed textbook kana, including the particle specials (は/へ/を).
 // 灯篭 is the 桜花繚乱 word used elsewhere; そら appears as an authored
@@ -24,7 +24,7 @@ test("prolonged sound mark repeats the vowel", () => {
 test("sokuon doubles the consonant, tch before ch", () => {
   assert.equal(kanaToRomaji("きって"), "kitte");
   assert.equal(kanaToRomaji("まっちゃ"), "matcha");
-  assert.equal(kanaToRomaji("あっ"), "at");
+  assert.equal(kanaToRomaji("あっ"), "a");
 });
 
 test("n and n'", () => {
@@ -44,14 +44,8 @@ test("non-kana passes through", () => {
   assert.equal(kanaToRomaji("Fake の gold"), "Fake no gold");
 });
 
-test("particle spellings", () => {
-  assert.equal(tokenRomaji("は", "ハ", "particle"), "wa");
-  assert.equal(tokenRomaji("へ", "ヘ", "particle"), "e");
-  assert.equal(tokenRomaji("を", "ヲ", "particle"), "wo");
-  assert.equal(tokenRomaji("は", "ハ", "noun"), "ha");
-});
-
-test("reading takes precedence over surface", () => {
-  assert.equal(tokenRomaji("灯篭", "トウロウ", "noun"), "tourou");
-  assert.equal(tokenRomaji("そら", "", "noun"), "sora");
+test("foreign sounds and halfwidth kana keep their pronunciation", () => {
+  assert.equal(kanaToRomaji("フュージョン"), "fyuujon");
+  assert.equal(kanaToRomaji("ﾊﾟｰﾃｨｰ"), "paatii");
+  assert.equal(kanaToRomaji("は\u3099"), "ba");
 });
