@@ -10,8 +10,7 @@
 // Works in a temp copy, never the checkout, so a killed run can't leave a
 // mutant behind.
 //
-// The copy is src/ + tests/ + package.json (for `"type": "module"`), with
-// node_modules as a junction rather than a copy.
+// Copy the suite and its inputs; link node_modules rather than copying it.
 
 import { spawnSync } from "node:child_process";
 import { cpSync, copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -24,7 +23,7 @@ const WORK = path.join(os.tmpdir(), `kashiyomi-mutate-${process.pid}`);
 const touched = new Set(); // repo-relative files this run mutated, for the summary
 
 /** Pristine source, always read from the checkout and never written back. */
-const pristine = (file) => readFileSync(path.resolve(REPO, file), "utf8");
+const pristine = (file) => readFileSync(path.resolve(REPO, file), "utf8").replaceAll("\r\n", "\n");
 /** Where a mutation is actually written. */
 const workPath = (file) => path.resolve(WORK, file);
 
@@ -33,6 +32,8 @@ function buildWorkspace() {
   mkdirSync(WORK, { recursive: true });
   cpSync(path.join(REPO, "src"), path.join(WORK, "src"), { recursive: true });
   cpSync(path.join(REPO, "tests"), path.join(WORK, "tests"), { recursive: true });
+  mkdirSync(path.join(WORK, "tools"));
+  copyFileSync(path.join(REPO, "tools/package.mjs"), path.join(WORK, "tools/package.mjs"));
   copyFileSync(path.join(REPO, "package.json"), path.join(WORK, "package.json"));
   copyFileSync(path.join(REPO, "dictionary-releases.json"), path.join(WORK, "dictionary-releases.json"));
   // A junction, so Windows does not need administrator rights and the several
@@ -81,6 +82,7 @@ buildWorkspace();
 const baseline = runTests();
 if (baseline.crashed || baseline.failed.length > 0) {
   console.error("baseline suite is not green; the harness cannot measure anything");
+  for (const failure of baseline.failed.slice(0, 6)) console.error(`  - ${failure}`);
   process.exit(1);
 }
 console.log("baseline green\n");
