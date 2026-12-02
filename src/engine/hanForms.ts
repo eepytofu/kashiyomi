@@ -2,23 +2,18 @@
 // simplified Chinese or traditional Chinese glyph forms, and which forms a
 // line uses is evidence about its language.
 
-// The full preset also bundles every reverse and regional conversion. Kashiyomi
-// only ever converts from simplified Chinese, so the cn2t build preserves the
-// same phrase-aware cn→t and cn→jp behavior with roughly half the input data.
-import * as OpenCC from "opencc-js/cn2t";
+import { ConverterFactory, type ConverterFunction } from "opencc-js/core";
+import chinese from "opencc-js/from/cn";
+import japanese from "opencc-js/to/jp";
+import compatibility from "opencc-js/dict/CJK_Compatibility_Ideographs";
+import simplifiedCharacters from "opencc-js/dict/STCharacters";
 
-let toJapaneseForms: ((text: string) => string) | undefined;
-let toTraditionalForms: ((text: string) => string) | undefined;
+let toJapaneseForms: ConverterFunction | undefined;
+let toTraditionalCharacter: ConverterFunction | undefined;
 
 export function toJapaneseGlyphs(text: string): string {
-  toJapaneseForms ??= OpenCC.Converter({ from: "cn", to: "jp" });
+  toJapaneseForms ??= ConverterFactory(chinese, japanese);
   return toJapaneseForms(text);
-}
-
-/** Simplified Chinese to traditional. Used to tell the two apart, not to display. */
-export function toTraditionalGlyphs(text: string): string {
-  toTraditionalForms ??= OpenCC.Converter({ from: "cn", to: "t" });
-  return toTraditionalForms(text);
 }
 
 /**
@@ -27,7 +22,10 @@ export function toTraditionalGlyphs(text: string): string {
  * traditional form; 見 is not, it is shared.
  */
 export function isSimplifiedForm(ch: string): boolean {
-  return toTraditionalGlyphs(ch) !== ch;
+  // The cn→t preset normalizes compatibility ideographs before conversion.
+  // This check only sees one character, so the phrase tables cannot match.
+  toTraditionalCharacter ??= ConverterFactory([compatibility], [simplifiedCharacters]);
+  return toTraditionalCharacter(ch) !== ch;
 }
 
 /**

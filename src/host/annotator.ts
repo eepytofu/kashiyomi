@@ -228,7 +228,7 @@ async function scan(): Promise<void> {
   if (mixed.length > 0) {
     const wantReading = settings.pinyin || settings.romaji || settings.furigana;
     if (wantReading) {
-      if (settings.pinyin && assetPaths) await ensurePinyinDict(assetPaths.pinyinDictPath);
+      if (assetPaths) await ensurePinyinDict(assetPaths.pinyinDictPath);
       for (const line of mixed) {
         const stripped = projectReadingHints(line.original).displayText;
         const shown = settings.readingHints ? stripped : line.original;

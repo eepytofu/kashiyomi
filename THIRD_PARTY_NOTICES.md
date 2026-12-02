@@ -6,11 +6,11 @@ Kashiyomi itself is licensed under the GNU Affero General Public License v3.0; s
 
 Identical license texts are reproduced once at the end, with the components that use each license listed there. Copyright lines stay with the component.
 
-## JavaScript libraries (bundled into main.js)
+## JavaScript libraries and data packages
 
-These packages, and no other npm packages, are production dependencies and are bundled by esbuild. They have no further production npm dependencies.
+Pinyin Pro and OpenCC are bundled by esbuild. The Pinyin Pro data package provides the separately shipped complete dictionary.
 
-### pinyin-pro 3.28.2
+### pinyin-pro 3.29.5
 
 - License: MIT
 - Upstream: https://github.com/zh-lx/pinyin-pro
@@ -24,7 +24,7 @@ These packages, and no other npm packages, are production dependencies and are b
 
 The published package does not include a LICENSE file or any copyright line in its sources. The ISC license text is therefore not reproduced here.
 
-### opencc-js 1.4.1
+### opencc-js 1.4.2
 
 - License: MIT AND Apache-2.0
 - Upstream: https://github.com/nk2028/opencc-js
@@ -51,7 +51,7 @@ Shipped files: `char.def`, `rewrite.def`, `unk.def`, `sudachi.json`.
 
 This package uses the JMdict/EDICT dictionary files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.
 
-The reading table is a derived work of those files, built from the jmdict-simplified project (https://github.com/scriptin/jmdict-simplified, release `3.6.2+20261026175559`) by keeping only surfaces that have exactly one JMdict reading (`tools/export-jmdict-readings.mjs`). It is distributed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), as required by the source licence.
+The reading table is a derived work of those files, built from the jmdict-simplified project (https://github.com/scriptin/jmdict-simplified, release `3.6.2+20261201004531`) by keeping only surfaces that have exactly one JMdict reading (`tools/export-jmdict-readings.mjs`). It is distributed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), as required by the source licence.
 
 Documentation and licence:
 
@@ -61,9 +61,9 @@ Documentation and licence:
 
 ## Rust crates (linked into backend.dll)
 
-The following crates are normal dependencies of `kashiyomi-backend` for the `x86_64-pc-windows-msvc` target, from `cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc`. Compile-only proc-macro crates (`serde_derive`, `thiserror-impl`) and crates reached only through them (`proc-macro2`, `quote`, `syn`, `unicode-ident`) are not linked into the DLL and are not listed.
+The following crates are normal dependencies of `kashiyomi-backend` for the `x86_64-pc-windows-msvc` target, from `cargo metadata --format-version 1 --filter-platform x86_64-pc-windows-msvc`. Compile-only proc-macro crates (`serde_derive`, `thiserror-impl`, `zeroize_derive`) and crates reached only through them (`proc-macro2`, `quote`, `syn`, `unicode-ident`) are not linked into the DLL and are not listed.
 
-sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
+sudachi is pinned to git revision `5de0410b6edfd428fc510cc9763440772e9619d5`.
 
 ### aho-corasick 1.1.5
 
@@ -83,7 +83,7 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/contain-rs/bit-vec
 - Copyright: Copyright (c) 2015 The Rust Project Developers
 
-### bitflags 2.13.1
+### bitflags 2.13.2
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/bitflags/bitflags
@@ -95,31 +95,31 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/RustCrypto/utils
 - Copyright: Copyright (c) 2018-2025 The RustCrypto Project Developers
 
-### bumpalo 3.20.3
-
-- License: MIT OR Apache-2.0
-- Upstream: https://github.com/fitzgen/bumpalo
-- Copyright: Copyright (c) 2019 Nick Fitzgerald
-
-### cfg-if 1.0.4
+### cfg-if 1.0.5
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang/cfg-if
 - Copyright: Copyright (c) 2014 Alex Crichton
 
-### const-oid 0.10.2
+### const-oid 0.10.3
 
 - License: Apache-2.0 OR MIT
 - Upstream: https://github.com/RustCrypto/formats
 - Copyright: Copyright (c) 2020-2026 The RustCrypto Project Developers
 
-### cpufeatures 0.3.0
+### constant_time_eq 0.6.2
+
+- License: CC0-1.0 OR MIT-0 OR Apache-2.0
+- Upstream: https://codeberg.org/cesarb/constant_time_eq
+- Copyright: not stated in the crate's license files; author: Cesar Eduardo Barros
+
+### cpufeatures 0.3.1
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/RustCrypto/utils
 - Copyright: Copyright (c) 2020-2025 The RustCrypto Project Developers
 
-### crc32fast 1.5.0
+### crc32fast 1.5.6
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/srijs/rust-crc32fast
@@ -150,13 +150,13 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Copyright: Copyright (c) 2017-2025 RustCrypto Developers
 - Copyright: Copyright (c) 2017 Artyom Pavlov
 
-### either 1.17.0
+### either 1.19.0
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rayon-rs/either
 - Copyright: Copyright (c) 2015
 
-### equivalent 1.0.2
+### equivalent 1.0.3
 
 - License: Apache-2.0 OR MIT
 - Upstream: https://github.com/indexmap-rs/equivalent
@@ -168,13 +168,19 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/fancy-regex/fancy-regex
 - Copyright: Copyright 2015 The Fancy Regex Authors.
 
-### flate2 1.1.9
+### flate2 1.1.11
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang/flate2-rs
 - Copyright: Copyright (c) 2014-2026 Alex Crichton
 
-### hashbrown 0.17.1
+### getrandom 0.4.3
+
+- License: MIT OR Apache-2.0
+- Upstream: https://github.com/rust-random/getrandom
+- Copyright: Copyright (c) 2018-2026 The rust-random Project Developers; Copyright (c) 2014 The Rust Project Developers
+
+### hashbrown 0.17.2
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang/hashbrown
@@ -187,13 +193,13 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Copyright: Copyright (c) 2013-2014 The Rust Project Developers.
 - Copyright: Copyright (c) 2015-2020 The rust-hex Developers
 
-### hybrid-array 0.4.14
+### hybrid-array 0.4.15
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/RustCrypto/hybrid-array
 - Copyright: Copyright (c) 2022-2026 The RustCrypto Project Developers
 
-### indexmap 2.14.0
+### indexmap 2.14.2
 
 - License: Apache-2.0 OR MIT
 - Upstream: https://github.com/indexmap-rs/indexmap
@@ -205,17 +211,23 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/rust-itertools/itertools
 - Copyright: Copyright (c) 2015
 
-### itoa 1.0.18
+### itoa 1.0.19
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/dtolnay/itoa
 - Copyright: not stated in the crate's license files; authors: David Tolnay <dtolnay@gmail.com>
 
-### lazy_static 1.5.0
+### lazy_static 1.5.1
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang-nursery/lazy-static.rs
 - Copyright: Copyright (c) 2010 The Rust Project Developers
+
+### libc 0.2.191
+
+- License: MIT OR Apache-2.0
+- Upstream: https://github.com/rust-lang/libc
+- Copyright: Copyright (c) The Rust Project Developers
 
 ### libloading 0.8.9
 
@@ -223,19 +235,13 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/nagisa/rust_libloading/
 - Copyright: Copyright © 2015, Simonas Kazlauskas
 
-### log 0.4.33
-
-- License: MIT OR Apache-2.0
-- Upstream: https://github.com/rust-lang/log
-- Copyright: Copyright (c) 2014 The Rust Project Developers
-
 ### memchr 2.8.3
 
 - License: Unlicense OR MIT
 - Upstream: https://github.com/BurntSushi/memchr
 - Copyright: Copyright (c) 2015 Andrew Gallant
 
-### memmap2 0.9.11
+### memmap2 0.9.12
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/RazrFalcon/memmap2-rs
@@ -254,19 +260,19 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/Geal/nom
 - Copyright: Copyright (c) 2014-2019 Geoffroy Couprie
 
-### regex 1.13.1
+### regex 1.13.2
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang/regex
 - Copyright: Copyright (c) 2014 The Rust Project Developers
 
-### regex-automata 0.4.16
+### regex-automata 0.4.19
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang/regex
 - Copyright: Copyright (c) 2014 The Rust Project Developers
 
-### regex-syntax 0.8.11
+### regex-syntax 0.8.12
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/rust-lang/regex
@@ -290,13 +296,13 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/serde-rs/serde
 - Copyright: not stated in the crate's license files; authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
 
-### serde_json 1.0.151
+### serde_json 1.0.154
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/serde-rs/json
 - Copyright: not stated in the crate's license files; authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>; David Tolnay <dtolnay@gmail.com>
 
-### sha2 0.11.0
+### sha2 0.11.3
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/RustCrypto/hashes
@@ -305,17 +311,11 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Copyright: Copyright (c) 2009-2013 Mozilla Foundation
 - Copyright: Copyright (c) 2006-2009 Graydon Hoare
 
-### simd-adler32 0.3.10
-
-- License: MIT
-- Upstream: https://github.com/mcountryman/simd-adler32
-- Copyright: Copyright (c) [2021] [Marvin Countryman]
-
-### sudachi 0.6.12-a1
+### sudachi 0.7.0
 
 - License: Apache-2.0
 - Upstream: https://github.com/WorksApplications/sudachi.rs
-- Revision: f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e
+- Revision: 5de0410b6edfd428fc510cc9763440772e9619d5
 - Copyright: not stated in the crate's license files; authors: Works Applications <sudachi@worksap.co.jp>
 
 ### thiserror 1.0.69
@@ -324,20 +324,13 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/dtolnay/thiserror
 - Copyright: not stated in the crate's license files; authors: David Tolnay <dtolnay@gmail.com>
 
-### tinyvec 1.12.0
+### tinyvec 1.13.3
 
 - License: Zlib OR Apache-2.0 OR MIT
 - Upstream: https://github.com/Lokathor/tinyvec
 - Copyright: Copyright (c) 2019 Daniel "Lokathor" Gee.
 
-### tinyvec_macros 0.1.1
-
-- License: MIT OR Apache-2.0 OR Zlib
-- Upstream: https://github.com/Soveu/tinyvec_macros
-- Copyright: Copyright (c) 2020 Soveu
-- Copyright: (C) 2020 Tomasz "Soveu" Marx
-
-### typed-path 0.12.3
+### typed-path 0.13.0
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/chipsenkbeil/typed-path
@@ -349,7 +342,7 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/paholg/typenum
 - Copyright: Copyright (c) 2014 Paho Lurie-Gregg
 
-### unicode-normalization 0.1.25
+### unicode-normalization 0.1.26
 
 - License: MIT OR Apache-2.0
 - Upstream: https://github.com/unicode-rs/unicode-normalization
@@ -373,13 +366,19 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/takuyaa/yada
 - Copyright: not stated in the crate's license files; authors: Takuya Asano <takuya.a@gmail.com>
 
-### zip 8.6.0
+### zeroize 1.9.2
+
+- License: Apache-2.0 OR MIT
+- Upstream: https://github.com/RustCrypto/utils
+- Copyright: Copyright (c) 2018-2026 The RustCrypto Project Developers
+
+### zip 9.9.0
 
 - License: MIT
 - Upstream: https://github.com/zip-rs/zip2
 - Copyright: Copyright (c) 2014 Mathijs van de Nes
 
-### zlib-rs 0.6.7
+### zlib-rs 0.6.9
 
 - License: Zlib
 - Upstream: https://github.com/trifectatechfoundation/zlib-rs
@@ -391,19 +390,13 @@ sudachi is pinned to git revision `f4dd8f20a774bd71d34a7d4ffa00d987b8946f9e`.
 - Upstream: https://github.com/dtolnay/zmij
 - Copyright: not stated in the crate's license files; authors: David Tolnay <dtolnay@gmail.com>
 
-### zopfli 0.8.3
-
-- License: Apache-2.0
-- Upstream: https://github.com/zopfli-rs/zopfli
-- Copyright: not stated in the crate's license files
-
 ## License texts
 
 ### MIT License
 
-Used by: pinyin-pro 3.28.2; opencc-js 1.4.1 (together with Apache-2.0); and the following Rust crates (some also under Apache-2.0, the Unlicense, or Zlib, as listed above):
+Used by: pinyin-pro 3.29.5; opencc-js 1.4.2 (together with Apache-2.0); and the following Rust crates (some also under Apache-2.0, the Unlicense, or Zlib, as listed above):
 
-aho-corasick 1.1.5, bit-set 0.5.3, bit-vec 0.6.3, bitflags 2.13.1, block-buffer 0.12.1, bumpalo 3.20.3, cfg-if 1.0.4, const-oid 0.10.2, cpufeatures 0.3.0, crc32fast 1.5.0, crypto-common 0.2.2, csv 1.4.0, csv-core 0.1.13, digest 0.11.3, either 1.17.0, equivalent 1.0.2, fancy-regex 0.13.0, flate2 1.1.9, hashbrown 0.17.1, hex 0.4.3, hybrid-array 0.4.14, indexmap 2.14.0, itertools 0.13.0, itoa 1.0.18, lazy_static 1.5.0, log 0.4.33, memchr 2.8.3, memmap2 0.9.11, minimal-lexical 0.2.1, nom 7.1.3, regex 1.13.1, regex-automata 0.4.16, regex-syntax 0.8.11, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.151, sha2 0.11.0, simd-adler32 0.3.10, thiserror 1.0.69, tinyvec 1.12.0, tinyvec_macros 0.1.1, typed-path 0.12.3, typenum 1.20.1, unicode-normalization 0.1.25, windows-link 0.2.1, windows-sys 0.61.2, yada 0.5.1, zip 8.6.0, zmij 1.0.23.
+aho-corasick 1.1.5, bit-set 0.5.3, bit-vec 0.6.3, bitflags 2.13.2, block-buffer 0.12.1, cfg-if 1.0.5, const-oid 0.10.3, cpufeatures 0.3.1, crc32fast 1.5.6, crypto-common 0.2.2, csv 1.4.0, csv-core 0.1.13, digest 0.11.3, either 1.19.0, equivalent 1.0.3, fancy-regex 0.13.0, flate2 1.1.11, getrandom 0.4.3, hashbrown 0.17.2, hex 0.4.3, hybrid-array 0.4.15, indexmap 2.14.2, itertools 0.13.0, itoa 1.0.19, lazy_static 1.5.1, libc 0.2.191, memchr 2.8.3, memmap2 0.9.12, minimal-lexical 0.2.1, nom 7.1.3, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.154, sha2 0.11.3, thiserror 1.0.69, tinyvec 1.13.3, typed-path 0.13.0, typenum 1.20.1, unicode-normalization 0.1.26, windows-link 0.2.1, windows-sys 0.61.2, yada 0.5.1, zeroize 1.9.2, zip 9.9.0, zmij 1.0.23.
 
 ```
 MIT License
@@ -429,9 +422,9 @@ SOFTWARE.
 
 ### Apache License 2.0
 
-Used by: opencc-js 1.4.1 and its opencc-data dictionary (together with MIT for the opencc-js code); the Sudachi runtime resources in `assets/sudachi/`; and the following Rust crates (some also under MIT, the Boost Software License 1.0, or Zlib, as listed above):
+Used by: opencc-js 1.4.2 and its opencc-data dictionary (together with MIT for the opencc-js code); the Sudachi runtime resources in `assets/sudachi/`; and the following Rust crates (some also under MIT, the Boost Software License 1.0, or Zlib, as listed above):
 
-bit-set 0.5.3, bit-vec 0.6.3, bitflags 2.13.1, block-buffer 0.12.1, bumpalo 3.20.3, cfg-if 1.0.4, const-oid 0.10.2, cpufeatures 0.3.0, crc32fast 1.5.0, crypto-common 0.2.2, digest 0.11.3, either 1.17.0, equivalent 1.0.2, flate2 1.1.9, hashbrown 0.17.1, hex 0.4.3, hybrid-array 0.4.14, indexmap 2.14.0, itertools 0.13.0, itoa 1.0.18, lazy_static 1.5.0, log 0.4.33, memmap2 0.9.11, minimal-lexical 0.2.1, regex 1.13.1, regex-automata 0.4.16, regex-syntax 0.8.11, ryu 1.0.23, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.151, sha2 0.11.0, sudachi 0.6.12-a1, thiserror 1.0.69, tinyvec 1.12.0, tinyvec_macros 0.1.1, typed-path 0.12.3, typenum 1.20.1, unicode-normalization 0.1.25, windows-link 0.2.1, windows-sys 0.61.2, yada 0.5.1, zopfli 0.8.3.
+bit-set 0.5.3, bit-vec 0.6.3, bitflags 2.13.2, block-buffer 0.12.1, cfg-if 1.0.5, const-oid 0.10.3, constant_time_eq 0.6.2, cpufeatures 0.3.1, crc32fast 1.5.6, crypto-common 0.2.2, digest 0.11.3, either 1.19.0, equivalent 1.0.3, flate2 1.1.11, getrandom 0.4.3, hashbrown 0.17.2, hex 0.4.3, hybrid-array 0.4.15, indexmap 2.14.2, itertools 0.13.0, itoa 1.0.19, lazy_static 1.5.1, libc 0.2.191, memmap2 0.9.12, minimal-lexical 0.2.1, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, ryu 1.0.23, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.154, sha2 0.11.3, sudachi 0.7.0, thiserror 1.0.69, tinyvec 1.13.3, typed-path 0.13.0, typenum 1.20.1, unicode-normalization 0.1.26, windows-link 0.2.1, windows-sys 0.61.2, yada 0.5.1, zeroize 1.9.2.
 
 ```
                                  Apache License
@@ -658,7 +651,7 @@ THIS SOFTWARE.
 
 ### Zlib License
 
-Used by: tinyvec 1.12.0, tinyvec_macros 0.1.1, zlib-rs 0.6.7.
+Used by: tinyvec 1.13.3 and zlib-rs 0.6.9.
 
 ```
 This software is provided 'as-is', without any express or implied

@@ -17,7 +17,7 @@ import { pipeline } from "node:stream/promises";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
-const JMDICT_TAG = "3.6.2+20261026175559";
+const JMDICT_TAG = "3.6.2+20261201004531";
 const tagArg = process.argv.indexOf("--tag");
 const tag = tagArg >= 0 ? process.argv[tagArg + 1] : JMDICT_TAG;
 if (!tag) throw new Error("--tag needs a release tag");

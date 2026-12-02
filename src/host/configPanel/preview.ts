@@ -3,10 +3,6 @@
 
 import { t } from "../i18n.ts";
 import { renderJapaneseLine, renderPinyinRow } from "../render.ts";
-import { romanizeMandarin } from "../../engine/pinyin.ts";
-import { ensurePinyinDict } from "../pinyinDict.ts";
-import { resolveAssetPaths } from "../paths.ts";
-import { log } from "../log.ts";
 import { getSettings } from "../settings.ts";
 import { applyStyles } from "../styles.ts";
 import { card, sectionTitle } from "./rows.ts";
@@ -17,6 +13,12 @@ import { card, sectionTitle } from "./rows.ts";
  * becoming four words.
  */
 const ZH_SAMPLE = "在悬崖看红霞";
+// BetterNCM builds this panel before opening it. Use the engine's sample output
+// here so constructing the panel doesn't load the entire pinyin dictionary.
+const ZH_PINYIN = [
+  ["zai xuan ya kan hong xia", "zai xuanya kan hongxia"],
+  ["zài xuán yá kàn hóng xiá", "zài xuányá kàn hóngxiá"],
+] as const;
 
 /** Builds the preview card into `column`; returns a refresh function. */
 export function buildPreviewCard(column: HTMLElement): () => void {
@@ -101,19 +103,10 @@ export function buildPreviewCard(column: HTMLElement): () => void {
     }
     // Kept even with pinyin off: it's also the only preview of the Chinese font.
     if (settings.pinyin) {
-      renderPinyinRow(zhLine, romanizeMandarin(ZH_SAMPLE, {
-        tones: settings.pinyinTones,
-        joinWords: settings.pinyinJoinWords,
-      }));
+      renderPinyinRow(zhLine, ZH_PINYIN[settings.pinyinTones ? 1 : 0][settings.pinyinJoinWords ? 1 : 0]);
     }
     box.appendChild(zhLine);
   };
   refresh();
-  // Word grouping is invisible without the complete dictionary, so pull it in
-  // and redraw once it lands rather than showing a reading that cannot group.
-  void resolveAssetPaths()
-    .then((paths) => (paths ? ensurePinyinDict(paths.pinyinDictPath) : undefined))
-    .then(() => refresh())
-    .catch((err) => log.debug("preview could not load the pinyin dictionary", err));
   return refresh;
 }

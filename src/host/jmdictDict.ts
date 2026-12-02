@@ -14,7 +14,7 @@ export function ensureJmdictReadings(
     try {
       const raw = await betterncm.fs.readFileText(jmdictPath);
       const map = JSON.parse(raw) as Record<string, string>;
-      log.info(`jmdict readings loaded (${Object.keys(map).length} surfaces)`);
+      log.info("jmdict readings loaded");
       return jmdictReadings(map);
     } catch (err) {
       log.warn("jmdict readings failed to load; abstentions stay unread", err);

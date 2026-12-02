@@ -1,29 +1,9 @@
 // Mandarin pinyin via pinyin-pro. The default dictionary gets common words
 // wrong (诗行 is shī háng), so the host registers the complete one before romanizing.
 
-import { addDict, OutputFormat, segment } from "pinyin-pro";
+import { OutputFormat, segment } from "pinyin-pro";
 import { toLatinPunctuation } from "./latinPunctuation.ts";
-
-let completeDictRegistered = false;
-
-/** Register the complete dictionary module (from @pinyin-pro/data/complete). */
-export function registerCompleteDict(dict: unknown): void {
-  if (completeDictRegistered) return;
-  addDict(dict as Parameters<typeof addDict>[0], { name: "kashiyomi-complete", dict1: "replace" });
-  addDict(DICT_GAPS as Parameters<typeof addDict>[0], { name: "kashiyomi-gaps" });
-  completeDictRegistered = true;
-}
-
-/** Words the complete dictionary is missing, layered on top of it. */
-const DICT_GAPS: Record<string, [string, number]> = {
-  应和: ["yìng hè", 3e-10],
-  只应: ["zhǐ yīng", 3e-10],
-  只影: ["zhī yǐng", 3e-10],
-};
-
-export function isCompleteDictRegistered(): boolean {
-  return completeDictRegistered;
-}
+export { registerCompleteDict } from "./pinyinLexicon.ts";
 
 export type PinyinOptions = {
   /** Tone marks (shī háng) vs bare syllables (shi hang). */
@@ -40,9 +20,6 @@ export type PinyinOptions = {
  * through as-is; a space separates every output token.
  */
 export function romanizeMandarin(text: string, options: PinyinOptions): string {
-  // Not just a shortcut: pinyin-pro throws on the empty string. Whitespace is
-  // folded in here too so callers never have to care which kind of blank it is.
-  if (text.trim() === "") return "";
   const groups = segment(text, {
     format: OutputFormat.AllArray,
     nonZh: "consecutive",

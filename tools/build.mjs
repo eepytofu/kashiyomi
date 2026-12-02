@@ -12,8 +12,10 @@ const options = {
   target: ["chrome91"],
   outfile: "dist/main.js",
   logLevel: "info",
-  // The pinyin complete dictionary must never be bundled; it is loaded from
-  // disk at runtime via betterncm.fs.mountDir + dynamic import.
+  charset: "utf8",
+  minifyWhitespace: true,
+  minifySyntax: true,
+  // The host reads the exported complete dictionary only for lyrics.
   external: ["@pinyin-pro/data/complete"],
 };
 

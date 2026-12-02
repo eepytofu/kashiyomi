@@ -680,17 +680,10 @@
   },
   {
     "id": "pinyin/dict-gaps-unregistered",
-    "file": "src/engine/pinyin.ts",
+    "file": "src/engine/pinyinLexicon.ts",
     "what": "words missing from the complete dictionary are not layered in, so 应和 splits",
-    "find": "  addDict(DICT_GAPS as Parameters<typeof addDict>[0], { name: \"kashiyomi-gaps\" });",
+    "find": "  addDict(DICT_GAPS, { name: \"kashiyomi-gaps\" });",
     "replace": "  void DICT_GAPS;"
-  },
-  {
-    "id": "pinyin/drop-empty-guard",
-    "file": "src/engine/pinyin.ts",
-    "what": "a blank line is romanized instead of short-circuiting",
-    "find": "  if (text.trim() === \"\") return \"\";",
-    "replace": "  if (false) return \"\";"
   },
   {
     "id": "pinyin/ignore-join-words",
@@ -808,15 +801,15 @@
     "id": "jmdict/kana-surfaces-looked-up",
     "file": "src/engine/jmdictReadings.ts",
     "what": "kana-only surfaces are looked up too",
-    "find": "    if (!HAN_CHAR.test(token.surface)) return token;",
-    "replace": "    if (false) return token;"
+    "find": "    if (token.readingKana !== \"\" || !HAN_CHAR.test(token.surface)) return token;",
+    "replace": "    if (token.readingKana !== \"\") return token;"
   },
   {
     "id": "jmdict/reading-left-as-hiragana",
     "file": "src/engine/jmdictReadings.ts",
     "what": "filled reading is not converted to katakana",
-    "find": "    const reading = hiraToKata(found);",
-    "replace": "    const reading = found;"
+    "find": "    return { ...token, readingKana: hiraToKata(found) };",
+    "replace": "    return { ...token, readingKana: found };"
   },
   {
     "id": "kana/hira-to-kata-identity",
@@ -829,8 +822,8 @@
     "id": "jmdict/overrides-instead-of-filling",
     "file": "src/engine/jmdictReadings.ts",
     "what": "layer overrides an analyzer reading instead of only filling abstentions",
-    "find": "    if (token.readingKana === \"\") return { ...token, readingKana: reading };\n\n    return token;",
-    "replace": "    return { ...token, readingKana: reading };"
+    "find": "    if (token.readingKana !== \"\" || !HAN_CHAR.test(token.surface)) return token;",
+    "replace": "    if (!HAN_CHAR.test(token.surface)) return token;"
   },
   {
     "id": "japanese/no-word-joining",
