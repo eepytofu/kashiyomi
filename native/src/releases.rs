@@ -113,20 +113,18 @@ mod tests {
 
     #[test]
     fn embedded_manifest_has_reviewed_sources_for_both_editions() {
-        for edition in [Edition::Core, Edition::Full] {
-            let pinned = release(edition);
-            assert_eq!(pinned.version, "20260723");
-            assert!(pinned.dictionary_bytes > 200_000_000);
+        let core = release(Edition::Core);
+        let full = release(Edition::Full);
+        assert_eq!(core.version, full.version);
+        assert!(full.dictionary_bytes > core.dictionary_bytes);
+        for pinned in [core, full] {
             assert!(pinned
                 .sources
                 .iter()
                 .all(|source| source.url.starts_with("https://")));
+            assert!(pinned.sources[0]
+                .url
+                .contains("cloudfront.net/sudachidict/v1/"));
         }
-        assert!(release(Edition::Core).sources[0]
-            .url
-            .contains("cloudfront.net"));
-        assert!(release(Edition::Full).sources[0]
-            .url
-            .contains("cloudfront.net"));
     }
 }

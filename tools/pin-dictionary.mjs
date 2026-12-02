@@ -52,12 +52,15 @@ async function download(url, target) {
 
 async function extract(archive, member, target) {
   const child = spawn("tar", ["-xOf", archive, member], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const exit = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
   const errors = [];
   child.stderr.on("data", (chunk) => errors.push(chunk));
   const hash = createHash("sha256");
   const measured = meter(hash);
-  await pipeline(child.stdout, measured.stream, createWriteStream(target));
-  const code = await new Promise((resolve, reject) => { child.once("error", reject); child.once("close", resolve); });
+  const [code] = await Promise.all([exit, pipeline(child.stdout, measured.stream, createWriteStream(target))]);
   if (code !== 0) throw new Error(`could not extract ${member}: ${Buffer.concat(errors).toString("utf8").trim()}`);
   return { bytes: measured.bytes(), sha256: hash.digest("hex") };
 }
@@ -71,7 +74,7 @@ try {
   const fullName = `sudachidict_full-${version}-py3-none-any.whl`;
   const fullAsset = github.assets?.find((asset) => asset.name === fullName);
   if (!fullAsset?.browser_download_url) throw new Error(`${fullName} missing from ${github.tag_name}`);
-  const cloudfront = "https://d2ej7fkh96fzlu.cloudfront.net/sudachidict";
+  const cloudfront = "https://d2ej7fkh96fzlu.cloudfront.net/sudachidict/v1";
   const definitions = {
     core: [
       { url: `${cloudfront}/sudachi-dictionary-${version}-core.zip`, member: `sudachi-dictionary-${version}/system_core.dic` },

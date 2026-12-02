@@ -5,11 +5,12 @@
 //! after the candidate has been proven loadable.
 
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{OnceLock, RwLock};
 
 use serde::Serialize;
-use sudachi::analysis::stateless_tokenizer::StatelessTokenizer;
-use sudachi::analysis::{Mode, Tokenize};
+use sudachi::analysis::mlist::MorphemeList;
+use sudachi::analysis::stateful_tokenizer::StatefulTokenizer;
+use sudachi::analysis::Mode;
 use sudachi::config::Config;
 use sudachi::dic::dictionary::JapaneseDictionary;
 
@@ -19,7 +20,7 @@ use crate::text::utf16_len;
 enum State {
     Uninitialized,
     Loading,
-    Ready(Arc<JapaneseDictionary>),
+    Ready(Box<JapaneseDictionary>),
     Failed(String),
 }
 
@@ -86,15 +87,15 @@ pub fn mark_failed(message: String) {
 pub fn load_candidate(
     dict_path: &str,
     resource_dir: &str,
-) -> Result<Arc<JapaneseDictionary>, String> {
-    load_dictionary(dict_path, resource_dir).map(Arc::new)
+) -> Result<Box<JapaneseDictionary>, String> {
+    load_dictionary(dict_path, resource_dir).map(Box::new)
 }
 
 /// Atomically replace the serving dictionary after the candidate loaded.
 /// Readers hold the read lock for tokenization, so this write waits until no
 /// analysis still maps the old file. Once it returns, the old file can be
-/// deleted on Windows without racing an outstanding analyzer clone.
-pub fn activate(candidate: Arc<JapaneseDictionary>) {
+/// deleted on Windows without racing outstanding analysis.
+pub fn activate(candidate: Box<JapaneseDictionary>) {
     *state_cell().write().expect("analyzer state lock") = State::Ready(candidate);
 }
 
@@ -109,8 +110,7 @@ fn load_dictionary(dict_path: &str, resource_dir: &str) -> Result<JapaneseDictio
 
 fn build_config(dict_path: &str, resource_dir: &str) -> Result<Config, String> {
     let resource_dir = PathBuf::from(resource_dir);
-    // Without an explicit file, sudachi reads sudachi.json from its own source
-    // checkout on the build machine, a path that exists nowhere else.
+    // Keep the plugin's shipped configuration independent of Sudachi's defaults.
     Config::new(
         Some(resource_dir.join("sudachi.json")),
         Some(resource_dir),
@@ -124,25 +124,30 @@ pub fn analyze_lines(lines: &[String]) -> Result<Vec<Vec<Token>>, AnalyzeError> 
     let State::Ready(dictionary) = &*guard else {
         return Err(AnalyzeError::NotReady);
     };
-    let tokenizer = StatelessTokenizer::new(dictionary.as_ref());
+    let dictionary = dictionary.as_ref();
+    let mut tokenizer = StatefulTokenizer::new(dictionary, Mode::C);
+    let mut morphemes = MorphemeList::empty(dictionary);
     // One pathological line (too long, tokenizer error) must not take the
     // whole batch down; it just gets no tokens, and the frontend leaves that
     // line unannotated.
     Ok(lines
         .iter()
-        .map(|line| analyze_line(&tokenizer, line).unwrap_or_default())
+        .map(|line| analyze_line(&mut tokenizer, &mut morphemes, line).unwrap_or_default())
         .collect())
 }
 
 fn analyze_line(
-    tokenizer: &StatelessTokenizer<&JapaneseDictionary>,
+    tokenizer: &mut StatefulTokenizer<&JapaneseDictionary>,
+    morphemes: &mut MorphemeList<&JapaneseDictionary>,
     line: &str,
 ) -> Result<Vec<Token>, AnalyzeError> {
     if line.is_empty() {
         return Ok(Vec::new());
     }
-    let morphemes = tokenizer
-        .tokenize(line, Mode::C, false)
+    tokenizer.reset().push_str(line);
+    tokenizer
+        .do_tokenize()
+        .and_then(|()| morphemes.collect_results(tokenizer))
         .map_err(|e| AnalyzeError::Tokenize(format!("tokenize: {e}")))?;
 
     let mut tokens = Vec::with_capacity(morphemes.len());
@@ -266,9 +271,14 @@ mod tests {
         activate(candidate);
 
         let line = "灯篭の灯に照らされてゆく".to_string();
-        let lines =
-            analyze_lines(std::slice::from_ref(&line)).unwrap_or_else(|_| panic!("analyze failed"));
-        let tokens = &lines[0];
+        let lines = analyze_lines(&[line.clone(), "x".repeat(70_000), line.clone()])
+            .unwrap_or_else(|_| panic!("analyze failed"));
+        assert!(lines[1].is_empty());
+        let tokens = &lines[2];
+        assert_eq!(
+            serde_json::to_value(&lines[0]).unwrap(),
+            serde_json::to_value(tokens).unwrap()
+        );
         assert!(!tokens.is_empty());
 
         // Tokens must exactly tile the line in UTF-16 space.

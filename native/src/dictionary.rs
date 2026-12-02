@@ -353,8 +353,8 @@ fn current_manifest() -> DiskManifest {
 fn recover_worker(id: u64, configuration: Configuration, preference: Edition) {
     progress(id, OperationPhase::Cleaning, 0, 0, false);
     storage::cleanup_staging(&configuration.directory);
-    let mut manifest = match storage::load_manifest(&configuration.directory) {
-        Ok(Some(manifest)) => manifest,
+    let (mut manifest, migrated) = match storage::load_manifest(&configuration.directory) {
+        Ok(Some(manifest)) => (manifest, false),
         Ok(None) => {
             progress(id, OperationPhase::Validating, 0, 0, false);
             match storage::migrate_legacy(
@@ -362,13 +362,13 @@ fn recover_worker(id: u64, configuration: Configuration, preference: Edition) {
                 preference,
                 &mut |done, total| progress(id, OperationPhase::Validating, done, total, false),
             ) {
-                Ok(manifest) => manifest,
+                Ok(manifest) => (manifest, true),
                 Err(_) => return fail_recovery(id, ErrorCode::Io),
             }
         }
         Err(_) => return fail_recovery(id, ErrorCode::Manifest),
     };
-    let changed = storage::reconcile_missing(&configuration.directory, &mut manifest);
+    let changed = storage::reconcile_missing(&configuration.directory, &mut manifest) || migrated;
     let mut order = Vec::new();
     if let Some(active) = manifest.active {
         order.push(active);
@@ -403,26 +403,18 @@ fn recover_worker(id: u64, configuration: Configuration, preference: Edition) {
     }
     match loaded {
         Some((edition, candidate)) => {
+            let changed = changed || manifest.active != Some(edition);
             manifest.active = Some(edition);
-            if changed
-                || storage::load_manifest(&configuration.directory)
-                    .ok()
-                    .flatten()
-                    .is_none()
-            {
-                if storage::save_manifest(&configuration.directory, &manifest).is_err() {
-                    return fail_recovery(id, ErrorCode::Manifest);
-                }
-            } else if storage::save_manifest(&configuration.directory, &manifest).is_err() {
+            if changed && storage::save_manifest(&configuration.directory, &manifest).is_err() {
                 return fail_recovery(id, ErrorCode::Manifest);
             }
             analyzer::activate(candidate);
-            replace_manifest(manifest.clone());
+            replace_manifest(manifest);
             finish(id, OperationState::Succeeded, None);
         }
         None if manifest.installed.is_empty() => {
             manifest.active = None;
-            if storage::save_manifest(&configuration.directory, &manifest).is_err() {
+            if changed && storage::save_manifest(&configuration.directory, &manifest).is_err() {
                 return fail_recovery(id, ErrorCode::Manifest);
             }
             analyzer::deactivate();
@@ -430,8 +422,11 @@ fn recover_worker(id: u64, configuration: Configuration, preference: Edition) {
             finish(id, OperationState::Succeeded, None);
         }
         None => {
+            let changed = changed || manifest.active.is_some();
             manifest.active = None;
-            let _ = storage::save_manifest(&configuration.directory, &manifest);
+            if changed {
+                let _ = storage::save_manifest(&configuration.directory, &manifest);
+            }
             replace_manifest(manifest);
             analyzer::mark_failed("no installed dictionary could be loaded".into());
             finish(id, OperationState::Failed, Some(ErrorCode::LoadFailed));
@@ -587,6 +582,7 @@ fn install_worker(
     next.active = Some(edition);
     progress(id, OperationPhase::Activating, 0, 0, false);
     if storage::save_manifest(&configuration.directory, &next).is_err() {
+        drop(candidate);
         if created_final {
             let _ = fs::remove_file(&final_path);
         }
@@ -671,11 +667,6 @@ fn remove_worker(id: u64, configuration: Configuration, edition: Edition) {
             analyzer::activate(fallback);
             replace_manifest(switched);
         } else {
-            let reload = analyzer::load_candidate(
-                &path.to_string_lossy(),
-                &configuration.resource_dir.to_string_lossy(),
-            )
-            .ok();
             let mut empty = original.clone();
             empty.active = None;
             empty.installed.remove(&edition);
@@ -684,8 +675,13 @@ fn remove_worker(id: u64, configuration: Configuration, edition: Edition) {
             }
             analyzer::deactivate();
             if fs::remove_file(&path).is_err() {
-                if let Some(candidate) = reload {
-                    analyzer::activate(candidate);
+                // A mapped rollback copy would itself prevent deletion on Windows.
+                match analyzer::load_candidate(
+                    &path.to_string_lossy(),
+                    &configuration.resource_dir.to_string_lossy(),
+                ) {
+                    Ok(candidate) => analyzer::activate(candidate),
+                    Err(error) => analyzer::mark_failed(error),
                 }
                 let _ = storage::save_manifest(&configuration.directory, &original);
                 replace_manifest(original);

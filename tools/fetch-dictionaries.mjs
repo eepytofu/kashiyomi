@@ -41,11 +41,14 @@ for (const [index, source] of release.sources.entries()) {
     await pipeline(Readable.fromWeb(response.body), archiveMeter, createWriteStream(archive));
     if (archiveBytes !== source.archiveBytes || archiveHash.digest("hex") !== source.archiveSha256) throw new Error("archive verification failed");
     const child = spawn("tar", ["-xOf", archive, source.member], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const exit = new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("close", resolve);
+    });
     const dictionaryHash = createHash("sha256");
     let dictionaryBytes = 0;
     const dictionaryMeter = new Transform({ transform(chunk, _encoding, callback) { dictionaryBytes += chunk.length; dictionaryHash.update(chunk); callback(null, chunk); } });
-    await pipeline(child.stdout, dictionaryMeter, createWriteStream(extracted));
-    const code = await new Promise((resolve, reject) => { child.once("error", reject); child.once("close", resolve); });
+    const [code] = await Promise.all([exit, pipeline(child.stdout, dictionaryMeter, createWriteStream(extracted))]);
     if (code !== 0 || dictionaryBytes !== release.dictionaryBytes || dictionaryHash.digest("hex") !== release.dictionarySha256) throw new Error("dictionary verification failed");
     await rename(extracted, target);
     installed = true;

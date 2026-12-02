@@ -4,7 +4,7 @@
 //! never supply a URL or a target dictionary path. Release pins and all
 //! network/filesystem transactions remain native-owned.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::analyzer;
@@ -39,8 +39,20 @@ enum Command {
     },
 }
 
-fn ok(data: impl serde::Serialize) -> String {
-    json!({ "status": "ok", "data": data }).to_string()
+#[derive(Serialize)]
+struct OkResponse<T> {
+    status: &'static str,
+    data: T,
+}
+
+#[derive(Serialize)]
+struct ReadyAnalysis {
+    state: &'static str,
+    lines: Vec<Vec<analyzer::Token>>,
+}
+
+fn ok(data: impl Serialize) -> String {
+    serde_json::to_string(&OkResponse { status: "ok", data }).expect("serialize native response")
 }
 
 fn error(code: &str) -> String {
@@ -99,7 +111,10 @@ pub fn handle(raw: &str) -> String {
             ok(json!({ "accepted": dictionary::cancel(operation_id) }))
         }
         Command::Analyze { lines } => match analyzer::analyze_lines(&lines) {
-            Ok(lines) => ok(json!({ "state": "ready", "lines": lines })),
+            Ok(lines) => ok(ReadyAnalysis {
+                state: "ready",
+                lines,
+            }),
             Err(analyzer::AnalyzeError::NotReady) => ok(analyzer_status()),
             Err(analyzer::AnalyzeError::Tokenize(_)) => error("analysisFailed"),
         },
