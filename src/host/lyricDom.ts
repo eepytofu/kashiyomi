@@ -7,25 +7,33 @@ import type { CjkDocumentBranch, LineTranslationState } from "../engine/cjk.ts";
 import { hasHan, hasKana } from "../engine/kana.ts";
 import { scriptForFont, type ScriptLang } from "../engine/scriptLang.ts";
 import { MARK_ATTR, ROW_CLASS, SRC_ATTR } from "./render.ts";
-import { log } from "./log.ts";
-
-// NCM 3.x native lyric lines. Kept deliberately short; findLineElements logs
-// candidate counts so new selectors can be added from live debugging.
-const LINE_SELECTORS = [
-  "ul.lyric li p",
-  'ul[class*="lyric"] li p',
-  ".lyric-scroll p",
-];
+const LYRIC_ROOTS = ["ul.lyric", 'ul[class*="lyric"]', ".lyric-scroll"];
+const LYRIC_ROOT_SELECTOR = LYRIC_ROOTS.join(", ");
 
 export function findLineElements(): HTMLElement[] {
-  for (const selector of LINE_SELECTORS) {
-    const matches = [...document.querySelectorAll<HTMLElement>(selector)];
-    if (matches.length >= 2) {
-      log.debug(`selector "${selector}" matched ${matches.length} lines`);
-      return matches;
-    }
+  for (const [index, root] of LYRIC_ROOTS.entries()) {
+    const matches = document.querySelectorAll<HTMLElement>(index === 2 ? `${root} p` : `${root} li p`);
+    if (matches.length >= 2) return [...matches];
   }
   return [];
+}
+
+/** Ignore playback progress, highlight classes, and every other non-lyric change. */
+export function lyricsChanged(records: readonly MutationRecord[]): boolean {
+  return records.some(({ target, addedNodes, removedNodes }) => {
+    const element = target.nodeType === 1 ? target as Element : target.parentElement;
+    const root = element?.closest(LYRIC_ROOT_SELECTOR);
+    if (root && element?.closest("p")) return true;
+    const selector = root ? "p" : LYRIC_ROOT_SELECTOR;
+    for (const nodes of [addedNodes, removedNodes]) {
+      for (const node of nodes) {
+        if (node.nodeType !== 1) continue;
+        const child = node as Element;
+        if (child.matches(selector) || child.querySelector(selector)) return true;
+      }
+    }
+    return false;
+  });
 }
 
 // Title and artist from the lyric page header (NCM 3.1.42 test ids). Either may
@@ -42,13 +50,20 @@ export function readTrackMeta(): TranslationMeta {
 // Reads the line's text with our own markup (reading rows, rt readings)
 // stripped, so an annotated element compares equal to what we rendered and a
 // recycled element compares as fresh text.
-export function renderedText(el: HTMLElement): string {
+function renderedText(el: HTMLElement): string {
   if (!el.querySelector(`.${ROW_CLASS}, ruby.kashiyomi-ruby`)) {
     return (el.textContent ?? "").trim();
   }
-  const clone = el.cloneNode(true) as HTMLElement;
-  for (const node of clone.querySelectorAll(`.${ROW_CLASS}, rt`)) node.remove();
-  return (clone.textContent ?? "").trim();
+  // Skip the annotation subtrees without cloning all their nodes.
+  const walker = el.ownerDocument.createTreeWalker(el, 5, {
+    acceptNode(node) {
+      if (node.nodeType === 3) return 1;
+      return (node as Element).matches(`.${ROW_CLASS}, rt`) ? 2 : 3;
+    },
+  });
+  let text = "";
+  while (walker.nextNode()) text += walker.currentNode.nodeValue;
+  return text.trim();
 }
 
 /**

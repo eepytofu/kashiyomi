@@ -2,9 +2,8 @@
 // settings cards on the left, a live preview (rendered with the production
 // line renderer) and an about card on the right.
 
-import { rescan } from "../annotator.ts";
+import { rescan, rescanTranslation } from "../annotator.ts";
 import { panelLang, setPanelLang, t, type PanelLang } from "../i18n.ts";
-import { resetTranslation } from "../translationLane.ts";
 import {
   DEFAULT_JP_FONT_STACK,
   DEFAULT_ZH_FONT_STACK,
@@ -143,8 +142,8 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
 
   left.appendChild(tabAnchor("translation", t("sectionAi")));
   const ai = card();
-  ai.appendChild(toggleRow("aiAutoTranslate", t("aiAuto"), t("aiAutoDesc"), resetTranslation));
-  ai.appendChild(toggleRow("aiSongContext", t("aiSongContext"), t("aiSongContextDesc"), resetTranslation));
+  ai.appendChild(toggleRow("aiAutoTranslate", t("aiAuto"), t("aiAutoDesc"), rescanTranslation, false));
+  ai.appendChild(toggleRow("aiSongContext", t("aiSongContext"), t("aiSongContextDesc"), rescanTranslation, false));
 
   const baseUrlRow = textRow("aiBaseUrl", "aiBaseUrl", "aiBaseUrlDesc", {
     placeholder: "https://api.openai.com/v1",

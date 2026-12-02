@@ -32,29 +32,30 @@ import {
   findLineElements,
   isAnnotatedFrom,
   isOriginalLyricElement,
+  lyricsChanged,
   markAnnotated,
   sourceText,
   translationStateFor,
 } from "./lyricDom.ts";
 import { cachedAnnotation, rememberAnnotation } from "./analysisCache.ts";
-import { maybeTranslate, type OriginalLine } from "./translationLane.ts";
+import { maybeTranslate, resetTranslation, type OriginalLine } from "./translationLane.ts";
 import { getSettings } from "./settings.ts";
 import { log } from "./log.ts";
 import type { AssetPaths } from "./paths.ts";
 
 let assetPaths: AssetPaths | undefined;
 let observer: MutationObserver | undefined;
-let scanScheduled = false;
+let scanTimer: number | undefined;
+let scanning = false;
+let revision = 0;
 let pendingRetry: number | undefined;
-
-/** Where the on-disk assets are, for panels that need one loaded on demand. */
-export function currentAssetPaths(): AssetPaths | undefined {
-  return assetPaths;
-}
 
 export function startAnnotator(paths: AssetPaths): void {
   assetPaths = paths;
-  observer = new MutationObserver(scheduleScan);
+  observer?.disconnect();
+  observer = new MutationObserver((records) => {
+    if (lyricsChanged(records)) scheduleScan();
+  });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   scheduleScan();
   log.info("annotator started");
@@ -62,16 +63,35 @@ export function startAnnotator(paths: AssetPaths): void {
 
 export function rescan(): void {
   clearAnnotations();
+  observer?.takeRecords();
+  scheduleScan();
+}
+
+export function rescanTranslation(): void {
+  resetTranslation();
+  for (const row of document.querySelectorAll(".kashiyomi-tx")) row.remove();
   scheduleScan();
 }
 
 function scheduleScan(): void {
-  if (scanScheduled) return;
-  scanScheduled = true;
-  setTimeout(() => {
-    scanScheduled = false;
-    void scan();
-  }, 250);
+  revision++;
+  if (!scanning && scanTimer === undefined) {
+    scanTimer = window.setTimeout(runScan, 50);
+  }
+}
+
+async function runScan(): Promise<void> {
+  scanTimer = undefined;
+  scanning = true;
+  const started = revision;
+  try {
+    await scan(started);
+  } catch (error) {
+    log.warn("lyric scan failed", error);
+  } finally {
+    scanning = false;
+    if (started !== revision) scheduleScan();
+  }
 }
 
 // Sudachi rejects inputs over ~48KB; a lyric line should never be near that,
@@ -80,9 +100,7 @@ const MAX_LINE_CHARS = 800;
 
 type PendingLine = { el: HTMLElement; original: string; translation: LineTranslationState };
 
-type JapaneseWork = PreparedJapaneseLine & { line: PendingLine };
-
-async function scan(): Promise<void> {
+async function scan(started: number): Promise<void> {
   const settings = getSettings();
   const elements = findLineElements();
   if (elements.length === 0) return;
@@ -137,9 +155,8 @@ async function scan(): Promise<void> {
   }
 
   if (pending.length === 0 && unrouted.length === 0) {
-    // Steady state: every visible line is annotated. Attach (and, when
-    // enabled, request) AI translations now so they never race annotation.
     maybeTranslate(originals, scheduleScan);
+    observer?.takeRecords();
     return;
   }
 
@@ -149,41 +166,24 @@ async function scan(): Promise<void> {
       (docContext.bilingual ? " (bilingual)" : ""),
   );
 
-  for (const line of unrouted) {
-    applyScriptFont(line.el, line.text, docContext.branch);
-    markAnnotated(line.el, line.text);
-  }
-
-  const japanese: JapaneseWork[] = [];
+  const japanese: PendingLine[] = [];
   const chinese: PendingLine[] = [];
   const mixed: PendingLine[] = [];
+  const other: PendingLine[] = [];
   for (const line of pending) {
     const route = resolveLineRoute(line.original, docContext, line.translation);
-    if (route === "japanese") {
-      line.el.setAttribute("lang", "ja");
-      japanese.push({ line, ...prepareJapaneseLine(line.original, settings) });
-    } else if (route === "mixed") {
-      line.el.setAttribute("lang", "zh");
-      mixed.push(line);
-    } else if (route === "chinese" && hasHan(line.original)) {
-      line.el.setAttribute("lang", "zh");
-      chinese.push(line);
-    } else {
-      // A line with no script of its own — "-interlude-" in 無 — still needs a
-      // font, or it keeps NCM's default stack, which leads with 微软雅黑: a
-      // Chinese sans rendering Latin text in a song set in a Japanese serif.
-      if (docContext.branch === "japanese") line.el.setAttribute("lang", "ja");
-      else if (docContext.branch === "chinese") line.el.setAttribute("lang", "zh");
-      markAnnotated(line.el, line.original);
-    }
+    if (route === "japanese") japanese.push(line);
+    else if (route === "mixed") mixed.push(line);
+    else if (route === "chinese" && hasHan(line.original)) chinese.push(line);
+    else other.push(line);
   }
 
   // Han-only lines routed to Japanese are the cases most likely to be wrong,
   // so name them in the log to make misrouting diagnosable.
   if (settings.debug) {
     const hanOnlyJapanese = japanese
-      .filter((entry) => !hasKana(entry.line.original))
-      .map((entry) => entry.line.original);
+      .map((line) => line.original)
+      .filter((original) => !hasKana(original));
     if (hanOnlyJapanese.length > 0) {
       log.debug(`han-only lines routed japanese: ${JSON.stringify(hanOnlyJapanese)}`);
     }
@@ -195,82 +195,77 @@ async function scan(): Promise<void> {
     }
   }
 
-  if (japanese.length > 0 && (settings.furigana || settings.romaji)) {
-    // Loaded before annotating rather than during: the annotation cache keys on
-    // display text, so a line annotated before the asset arrived would be
-    // remembered without its readings and never revisited.
-    const jmdict = assetPaths ? await ensureJmdictReadings(assetPaths.jmdictPath) : undefined;
-    annotateJapanese(japanese, jmdict);
+  const japaneseEnabled = settings.furigana || settings.romaji;
+  const mixedEnabled = settings.pinyin || japaneseEnabled;
+  const loadJmdict = japanese.length > 0 && japaneseEnabled && dictionaryAvailable();
+  const loadPinyin = (chinese.length > 0 && settings.pinyin) || (mixed.length > 0 && mixedEnabled);
+  const [jmdict] = await Promise.all([
+    assetPaths && loadJmdict ? ensureJmdictReadings(assetPaths.jmdictPath) : undefined,
+    assetPaths && loadPinyin ? ensurePinyinDict(assetPaths.pinyinDictPath) : undefined,
+  ]);
+  // NetEase can replace or recycle the lines while a dictionary is loading.
+  const records = observer?.takeRecords();
+  if (records && lyricsChanged(records)) scheduleScan();
+  if (revision !== started) return;
+
+  for (const line of unrouted) {
+    applyScriptFont(line.el, line.text, docContext.branch);
+    markAnnotated(line.el, line.text);
+  }
+  for (const { el, original } of other) {
+    if (docContext.branch === "japanese") el.setAttribute("lang", "ja");
+    else if (docContext.branch === "chinese") el.setAttribute("lang", "zh");
+    markAnnotated(el, original);
+  }
+  renderMandarin(chinese, settings.pinyin, romanizeMandarin, settings);
+  renderMandarin(mixed, mixedEnabled, projectMixedLineReading, settings);
+  let complete = true;
+  if (japaneseEnabled && japanese.length > 0) {
+    complete = annotateJapanese(japanese, jmdict, settings);
   } else {
-    for (const { line } of japanese) markAnnotated(line.el, line.original);
-  }
-  if (chinese.length > 0) {
-    if (settings.pinyin && assetPaths) {
-      await ensurePinyinDict(assetPaths.pinyinDictPath);
-      for (const line of chinese) {
-        // The gloss is markup. Read the line it leaves behind, and take it off
-        // the screen when hints are on, or the paren stays beside its pinyin.
-        const stripped = projectReadingHints(line.original).displayText;
-        const shown = settings.readingHints ? stripped : line.original;
-        if (shown !== line.original) line.el.textContent = shown;
-        const reading = romanizeMandarin(stripped, {
-          tones: settings.pinyinTones,
-          joinWords: settings.pinyinJoinWords,
-        });
-        for (const row of line.el.querySelectorAll(`.${ROW_CLASS}`)) row.remove();
-        if (reading !== "") renderPinyinRow(line.el, reading);
-        markAnnotated(line.el, line.original, shown);
-      }
-    } else {
-      for (const line of chinese) markAnnotated(line.el, line.original);
+    for (const line of japanese) {
+      line.el.setAttribute("lang", "ja");
+      markAnnotated(line.el, line.original);
     }
   }
-  if (mixed.length > 0) {
-    const wantReading = settings.pinyin || settings.romaji || settings.furigana;
-    if (wantReading) {
-      if (assetPaths) await ensurePinyinDict(assetPaths.pinyinDictPath);
-      for (const line of mixed) {
-        const stripped = projectReadingHints(line.original).displayText;
-        const shown = settings.readingHints ? stripped : line.original;
-        if (shown !== line.original) line.el.textContent = shown;
-        const reading = projectMixedLineReading(stripped, {
-          tones: settings.pinyinTones,
-          joinWords: settings.pinyinJoinWords,
-        });
-        for (const row of line.el.querySelectorAll(`.${ROW_CLASS}`)) row.remove();
-        if (reading !== "") renderPinyinRow(line.el, reading);
-        markAnnotated(line.el, line.original, shown);
-      }
-    } else {
-      for (const line of mixed) markAnnotated(line.el, line.original);
+  if (complete) maybeTranslate(originals, scheduleScan);
+  // The synchronous writes above are ours, not new lyrics to scan.
+  observer?.takeRecords();
+}
+
+function renderMandarin(
+  lines: readonly PendingLine[],
+  enabled: boolean,
+  read: typeof romanizeMandarin,
+  settings: ReturnType<typeof getSettings>,
+): void {
+  const options = { tones: settings.pinyinTones, joinWords: settings.pinyinJoinWords };
+  for (const { el, original } of lines) {
+    el.setAttribute("lang", "zh");
+    if (!enabled) {
+      markAnnotated(el, original);
+      continue;
     }
+    const stripped = projectReadingHints(original).displayText;
+    const shown = settings.readingHints ? stripped : original;
+    if (shown !== original) el.textContent = shown;
+    const reading = read(stripped, options);
+    for (const row of el.querySelectorAll(`.${ROW_CLASS}`)) row.remove();
+    if (reading !== "") renderPinyinRow(el, reading);
+    markAnnotated(el, original, shown);
   }
-  // Something was annotated this pass; the observer will fire again and the
-  // steady-state pass above will handle translations.
 }
 
 function annotateJapanese(
-  lines: readonly JapaneseWork[],
+  lines: readonly PendingLine[],
   jmdict: JmdictReadings | undefined,
-): void {
-  const settings = getSettings();
-
-  // Render anything already analyzed, and only ask the backend for the rest.
-  const pendingAnalysis: JapaneseWork[] = [];
-  for (const entry of lines) {
-    const hit = cachedAnnotation(entry.displayText);
-    if (hit) {
-      applyAnnotation(entry.line, entry.displayText, hit, settings);
-    } else {
-      pendingAnalysis.push(entry);
-    }
-  }
-  if (pendingAnalysis.length === 0) return;
+  settings: ReturnType<typeof getSettings>,
+): boolean {
 
   // Check that a dictionary is installed before asking the analyzer: with none, analyze reports
   // "pending" forever and the notice never shows.
   if (!dictionaryAvailable()) {
-    for (const { line } of pendingAnalysis) {
+    for (const line of lines) {
       // Kanji repair needs no dictionary, so still apply it. Hints stay in the line: with no
       // ruby to move them into, the author's reading would just disappear.
       const repaired = prepareJapaneseLine(line.original, {
@@ -287,11 +282,25 @@ function annotateJapanese(
     }
     // After the loop: `renderJapaneseLine` clears the element, so a notice added earlier would
     // be wiped.
-    const first = pendingAnalysis[0];
-    if (first && settings.lyricDictNotice) renderNoticeRow(first.line.el, t("dictNoticeMissing"));
-    return;
+    const first = lines[0];
+    if (first && settings.lyricDictNotice) renderNoticeRow(first.el, t("dictNoticeMissing"));
+    return true;
   }
 
+  // A repeated chorus needs only one annotation, including its authored hints.
+  const work = new Map<string, PreparedJapaneseLine & { lines: PendingLine[] }>();
+  for (const line of lines) {
+    const hit = cachedAnnotation(line.original);
+    if (hit) {
+      applyAnnotation(line, hit.displayText, hit.annotation, settings);
+      continue;
+    }
+    const existing = work.get(line.original);
+    if (existing) existing.lines.push(line);
+    else work.set(line.original, { ...prepareJapaneseLine(line.original, settings), lines: [line] });
+  }
+  if (work.size === 0) return true;
+  const pendingAnalysis = [...work.values()];
   const result = nativeAnalyze(pendingAnalysis.map((entry) => entry.analysisText));
   if (result.kind === "pending") {
     // A dictionary that is installed and still mapping does finish, so this
@@ -303,22 +312,25 @@ function annotateJapanese(
         scheduleScan();
       }, 1500);
     }
-    return;
+    return false;
   }
   if (result.kind === "unavailable") {
     log.warn("native analyzer unavailable", result.error ?? "");
     // A dictionary is on disk but the backend can't serve it. Stay quiet on the page instead of
     // blaming a dictionary that's there.
-    for (const { line } of pendingAnalysis) {
-      markAnnotated(line.el, line.original);
+    for (const entry of pendingAnalysis) {
+      for (const line of entry.lines) {
+        line.el.setAttribute("lang", "ja");
+        markAnnotated(line.el, line.original);
+      }
     }
-    return;
+    return true;
   }
-  log.debug(`analyzed ${pendingAnalysis.length} lines (${lines.length - pendingAnalysis.length} cached)`);
+  log.debug(`analyzed ${pendingAnalysis.length} distinct lines`);
   // Parsed once per batch; it's the same string for every line.
   const overrides = parseReadingOverrides(settings.readingOverrides);
   for (let i = 0; i < pendingAnalysis.length; i++) {
-    const { line, displayText, analysisText, hints } = pendingAnalysis[i]!;
+    const { lines: occurrences, displayText, analysisText, hints } = pendingAnalysis[i]!;
     const raw = result.lines[i] ?? [];
     // JMdict only fills blanks, then the user's list overrides everything. Authored hints still
     // win later, in annotateJapaneseLine.
@@ -327,16 +339,18 @@ function annotateJapanese(
     const tokens = applyReadingOverrides(corrected, overrides);
     try {
       const annotation = annotateJapaneseLine(analysisText, tokens, hints);
-      // Hints come from the line itself, so the annotation is a pure function
-      // of the display text and safe to reuse.
-      rememberAnnotation(displayText, annotation);
-      applyAnnotation(line, displayText, annotation, settings);
+      rememberAnnotation(occurrences[0]!.original, { displayText, annotation });
+      for (const line of occurrences) applyAnnotation(line, displayText, annotation, settings);
     } catch (err) {
       // Fail closed: tokens did not match the text; leave the line alone.
       log.debug("annotation failed for line, leaving as-is", displayText, err);
-      markAnnotated(line.el, line.original);
+      for (const line of occurrences) {
+        line.el.setAttribute("lang", "ja");
+        markAnnotated(line.el, line.original);
+      }
     }
   }
+  return true;
 }
 
 function applyAnnotation(

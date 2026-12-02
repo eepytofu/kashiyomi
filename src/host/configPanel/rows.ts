@@ -1,9 +1,8 @@
 // The panel's building blocks: cards, rows, and the four row shapes every
 // setting is rendered with. Nothing here knows which settings exist.
 
-import { rescan } from "../annotator.ts";
+import { rescan, rescanTranslation } from "../annotator.ts";
 import { resetAnalysisCache } from "../analysisCache.ts";
-import { resetTranslation } from "../translationLane.ts";
 import { t, type StringKey } from "../i18n.ts";
 import { applyStyles } from "../styles.ts";
 import {
@@ -184,7 +183,7 @@ export function textRow(
   if (options.password) input.type = "password";
   input.onchange = () => {
     updateSettings({ [key]: input.value });
-    resetTranslation();
+    rescanTranslation();
   };
   el.appendChild(input);
   return el;

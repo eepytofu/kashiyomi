@@ -3,9 +3,10 @@
 import type { JapaneseLineAnnotation } from "../engine/japanese.ts";
 
 const ANALYSIS_CACHE_CAP = 600;
-const analysisCache = new Map<string, JapaneseLineAnnotation>();
+type CachedLine = { displayText: string; annotation: JapaneseLineAnnotation };
+const analysisCache = new Map<string, CachedLine>();
 
-export function cachedAnnotation(text: string): JapaneseLineAnnotation | undefined {
+export function cachedAnnotation(text: string): CachedLine | undefined {
   const hit = analysisCache.get(text);
   if (hit) {
     // Refresh insertion order so active songs survive eviction.
@@ -15,7 +16,7 @@ export function cachedAnnotation(text: string): JapaneseLineAnnotation | undefin
   return hit;
 }
 
-export function rememberAnnotation(text: string, annotation: JapaneseLineAnnotation): void {
+export function rememberAnnotation(text: string, annotation: CachedLine): void {
   analysisCache.set(text, annotation);
   while (analysisCache.size > ANALYSIS_CACHE_CAP) {
     const oldest = analysisCache.keys().next();

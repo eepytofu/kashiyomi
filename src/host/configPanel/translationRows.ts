@@ -3,7 +3,7 @@
 
 import { t, tSongsCached } from "../i18n.ts";
 import { getSettings, updateSettings, type Settings } from "../settings.ts";
-import { resetTranslation } from "../translationLane.ts";
+import { rescanTranslation } from "../annotator.ts";
 import { cachedTranslationCount, clearTranslationCache } from "../translator.ts";
 import { dropdown } from "./dropdown.ts";
 import { row, rowText, textInput } from "./rows.ts";
@@ -25,7 +25,7 @@ export function providerRow(onProvider: (provider: Settings["aiProvider"]) => vo
     onChange: (value) => {
       const provider = value as Settings["aiProvider"];
       updateSettings({ aiProvider: provider });
-      resetTranslation();
+      rescanTranslation();
       onProvider(provider);
     },
   });
@@ -97,7 +97,7 @@ export function targetLangRow(): HTMLElement {
   input.onchange = () => {
     if (input.value.trim() !== "") {
       updateSettings({ aiTargetLang: input.value.trim() });
-      resetTranslation();
+      rescanTranslation();
     }
   };
 
@@ -116,7 +116,7 @@ export function targetLangRow(): HTMLElement {
       }
       input.style.display = "none";
       updateSettings({ aiTargetLang: value });
-      resetTranslation();
+      rescanTranslation();
     },
   });
 
@@ -147,7 +147,7 @@ export function apiKeysRow(): HTMLElement {
   area.onfocus = () => setMasked(false);
   area.onblur = () => {
     updateSettings({ aiApiKey: area.value });
-    resetTranslation();
+    rescanTranslation();
     setMasked(true);
   };
   el.appendChild(area);
@@ -177,7 +177,7 @@ export function clearCacheRow(): HTMLElement {
   button.style.opacity = count === 0 ? "0.5" : "";
   button.onclick = () => {
     clearTranslationCache();
-    resetTranslation();
+    rescanTranslation();
     button.textContent = t("cleared");
     button.disabled = true;
     button.style.opacity = "0.5";
