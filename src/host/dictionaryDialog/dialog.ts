@@ -6,6 +6,7 @@ import {
 import {
   editionViewState,
   installedEdition,
+  isDictionaryErrorCode,
   type DictionaryErrorCode,
   type DictionarySnapshot,
 } from "../../engine/dictionaryState.ts";
@@ -27,31 +28,25 @@ import {
 import { getSettings, updateSettings } from "../settings.ts";
 import { applyUiTheme, liveRegion, uiButton, uiId } from "../uiPrimitives.ts";
 import { ensureSharedStyles, UI_ROOT_CLASS } from "../uiStyles.ts";
-import { SETUP_CSS } from "./styles.ts";
+import { DIALOG_CSS } from "./styles.ts";
 import {
   dictionaryDialogView,
   dictionaryEditionAction,
   type DictionaryEditionAction,
   type DictionaryUiError,
-} from "./viewState.ts";
+} from "./dictionaryDialogState.ts";
 
 type CommandResult<T> = { readonly ok: true; readonly value: T } | {
   readonly ok: false;
   readonly errorCode: DictionaryErrorCode;
 };
 
-const DICTIONARY_ERRORS: ReadonlySet<string> = new Set([
-  "notConfigured", "busy", "notInstalled", "diskSpace", "offline", "http",
-  "archiveSize", "archiveHash", "archiveInvalid", "dictionarySize", "dictionaryHash",
-  "dictionaryMissing", "loadFailed", "deleteFailed", "manifest", "io", "unsupported",
-]);
-
 function dictionaryCommand<T>(result: { readonly ok: true; readonly value: T } | {
   readonly ok: false;
   readonly errorCode: string;
 }): CommandResult<T> {
   if (result.ok) return result;
-  return { ok: false, errorCode: DICTIONARY_ERRORS.has(result.errorCode) ? result.errorCode as DictionaryErrorCode : "io" };
+  return { ok: false, errorCode: isDictionaryErrorCode(result.errorCode) ? result.errorCode : "io" };
 }
 
 export type DictionaryDialogDependencies = {
@@ -97,7 +92,7 @@ function ensureStyles(): void {
   if (document.getElementById("kashiyomi-dictionary-css")) return;
   const style = document.createElement("style");
   style.id = "kashiyomi-dictionary-css";
-  style.textContent = SETUP_CSS;
+  style.textContent = DIALOG_CSS;
   document.head.appendChild(style);
 }
 
@@ -468,7 +463,7 @@ export function createDictionaryDialog(
   return { dialog, refresh, destroy };
 }
 
-export function openDictionarySetup(options: { readonly firstRun?: boolean } = {}): void {
+export function openDictionaryDialog(options: { readonly firstRun?: boolean } = {}): void {
   if (openController?.dialog.isConnected) {
     if (!openController.dialog.open) openController.dialog.showModal();
     openController.dialog.focus();

@@ -3,28 +3,28 @@
 // Everything that knows NCM's markup lives in lyricDom.ts.
 
 import {
-  projectMixedLineReading,
-  resolveDocumentContext,
-  resolveLineRoute,
-} from "../engine/cjk.ts";
-import { annotateJapaneseLine, type JapaneseLineAnnotation } from "../engine/japanese.ts";
+  romanizeMixedLine,
+  detectSongLanguage,
+  detectLineLanguage,
+} from "../engine/lyricLanguage.ts";
+import { annotateJapaneseLine, type JapaneseLineAnnotation } from "../engine/japaneseAnnotation.ts";
 import { applyJmdictReadings, type JmdictReadings } from "../engine/jmdictReadings.ts";
-import { applyHeteronymDefaults } from "../engine/japaneseHeteronyms.ts";
+import { correctInterrogativeReading } from "../engine/interrogativeReading.ts";
 import {
   applyReadingOverrides,
   parseReadingOverrides,
 } from "../engine/readingOverrides.ts";
-import { ensureJmdictReadings } from "./jmdictDict.ts";
-import { projectReadingHints } from "../engine/hints.ts";
+import { loadJmdictReadings } from "./loadJmdictReadings.ts";
+import { projectReadingHints } from "../engine/readingHints.ts";
 import { repairJapaneseHan } from "../engine/hanRepair.ts";
 import { romanizeMandarin } from "../engine/pinyin.ts";
 import { hasHan, hasKana } from "../engine/kana.ts";
-import { classifyLines, type ClassifiableLine } from "../engine/lineKinds.ts";
-import { prepareJapaneseLine, type PreparedJapaneseLine } from "../engine/lineText.ts";
-import { nativeAnalyze } from "./native.ts";
+import { classifyLyricLines, type LyricLineInput } from "../engine/lyricLineClassification.ts";
+import { prepareJapaneseLine, type PreparedJapaneseLine } from "../engine/japaneseLineText.ts";
+import { nativeAnalyze } from "./nativeClient.ts";
 import { dictionaryAvailable } from "./dictionary.ts";
 import { t } from "./i18n.ts";
-import { ensurePinyinDict } from "./pinyinDict.ts";
+import { loadPinyinDictionary } from "./loadPinyinDictionary.ts";
 import { ROW_CLASS, renderJapaneseLine, renderNoticeRow, renderPinyinRow } from "./render.ts";
 import {
   applyScriptFont,
@@ -36,13 +36,13 @@ import {
   lyricsChanged,
   markAnnotated,
   sourceText,
-  translationStateFor,
+  providerTranslationHint,
 } from "./lyricDom.ts";
-import { cachedAnnotation, rememberAnnotation } from "./analysisCache.ts";
+import { cachedAnnotation, cacheAnnotation } from "./annotationCache.ts";
 import { maybeTranslate, resetTranslation } from "./translationLane.ts";
 import { getSettings } from "./settings.ts";
 import { log } from "./log.ts";
-import type { AssetPaths } from "./paths.ts";
+import type { AssetPaths } from "./assetPaths.ts";
 
 let assetPaths: AssetPaths | undefined;
 let observer: MutationObserver | undefined;
@@ -123,9 +123,9 @@ async function scan(started: number): Promise<void> {
   }
 
   // First pass collects the lyric elements. What each line *is* cannot be
-  // decided yet: classifyLines needs the whole song, because two of its
+  // decided yet: classifyLyricLines needs the whole song, because two of its
   // signals are document-level.
-  const scanned: (ClassifiableLine & { el: HTMLElement })[] = [];
+  const scanned: (LyricLineInput & { el: HTMLElement })[] = [];
   for (const el of elements) {
     // 译 and 音 rows aren't the lyric, but Chinese ones still get lang=zh so the Chinese font
     // reaches them.
@@ -136,13 +136,13 @@ async function scan(started: number): Promise<void> {
     }
     const text = sourceText(el);
     if (text === "" || text.length > MAX_LINE_CHARS) continue;
-    scanned.push({ el, text, translation: translationStateFor(el) });
+    scanned.push({ el, text, translation: providerTranslationHint(el) });
   }
 
-  const kinds = classifyLines(scanned);
+  const kinds = classifyLyricLines(scanned);
 
   const originals = scanned.filter((_, index) => kinds[index] === "lyric");
-  const docContext = resolveDocumentContext(originals.map((line) => line.text));
+  const docContext = detectSongLanguage(originals.map((line) => line.text));
   const unrouted: PendingLine[] = [];
   const japanese: PendingLine[] = [];
   const chinese: PendingLine[] = [];
@@ -151,8 +151,8 @@ async function scan(started: number): Promise<void> {
   for (const [index, { el, text, translation }] of scanned.entries()) {
     const kind = kinds[index]!;
     const enabled = kind === "lyric" || (kind === "credit" && settings.annotateCredits);
-    const route = enabled ? resolveLineRoute(text, docContext, translation) : undefined;
-    const key = route ?? `font:${docContext.branch ?? ""}`;
+    const route = enabled ? detectLineLanguage(text, docContext, translation) : undefined;
+    const key = route ?? `font:${docContext.primaryLanguage ?? ""}`;
     if (renderedRoute.get(el) === key && isAnnotatedFrom(el, text)) continue;
     const line = { el, original: text };
     pending.set(line, key);
@@ -169,7 +169,7 @@ async function scan(started: number): Promise<void> {
     return;
   }
 
-  log.debug(`scan: ${pending.size} changed lines, document branch: ${docContext.branch ?? "none"}`);
+  log.debug(`scan: ${pending.size} changed lines, song language: ${docContext.primaryLanguage ?? "none"}`);
   // Han-only lines routed to Japanese are the cases most likely to be wrong,
   // so name them in the log to make misrouting diagnosable.
   if (settings.debug) {
@@ -193,8 +193,8 @@ async function scan(started: number): Promise<void> {
   // Switching songs can remove old AI rows above. Those mutations are ours.
   observer?.takeRecords();
   const [jmdict] = await Promise.all([
-    assetPaths && loadJmdict ? ensureJmdictReadings(assetPaths.jmdictPath) : undefined,
-    assetPaths && loadPinyin ? ensurePinyinDict(assetPaths.pinyinDictPath) : undefined,
+    assetPaths && loadJmdict ? loadJmdictReadings(assetPaths.jmdictPath) : undefined,
+    assetPaths && loadPinyin ? loadPinyinDictionary(assetPaths.pinyinDictPath) : undefined,
   ]);
   // NetEase can replace or recycle the lines while a dictionary is loading.
   const records = observer?.takeRecords();
@@ -206,14 +206,14 @@ async function scan(started: number): Promise<void> {
     renderedRoute.set(line.el, key);
   }
   for (const { el, original } of unrouted) {
-    applyScriptFont(el, original, docContext.branch);
+    applyScriptFont(el, original, docContext.primaryLanguage);
     markAnnotated(el, original);
   }
   renderMandarin(chinese, settings.pinyin, romanizeMandarin, settings);
   renderMandarin(
     mixed,
     settings.pinyin || settings.romaji,
-    (line, options) => projectMixedLineReading(line, { ...options, pinyin: settings.pinyin, romaji: settings.romaji }),
+    (line, options) => romanizeMixedLine(line, { ...options, pinyin: settings.pinyin, romaji: settings.romaji }),
     settings,
   );
   if (japaneseEnabled && japanese.length > 0) {
@@ -319,11 +319,11 @@ function annotateJapanese(
     // JMdict only fills blanks, then the user's list overrides everything. Authored hints still
     // win later, in annotateJapaneseLine.
     const filled = jmdict ? applyJmdictReadings(raw, jmdict) : raw;
-    const corrected = applyHeteronymDefaults(filled);
+    const corrected = correctInterrogativeReading(filled);
     const tokens = applyReadingOverrides(corrected, overrides);
     try {
       const annotation = annotateJapaneseLine(analysisText, tokens, hints);
-      rememberAnnotation(occurrences[0]!.original, { displayText, annotation });
+      cacheAnnotation(occurrences[0]!.original, { displayText, annotation });
       for (const line of occurrences) applyAnnotation(line, displayText, annotation, settings);
     } catch (err) {
       // Fail closed: tokens did not match the text; leave the line alone.

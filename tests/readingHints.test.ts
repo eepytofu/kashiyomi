@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { maskHintBrackets, projectReadingHints } from "../src/engine/hints.ts";
+import { maskHintBrackets, projectReadingHints } from "../src/engine/readingHints.ts";
 
 test("accepts an inline reading hint and hides the parenthetical", () => {
   const { displayText, hints } = projectReadingHints("天(そら)へ翔けてゆけ");

@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { prepareJapaneseLine } from "../src/engine/lineText.ts";
+import { prepareJapaneseLine } from "../src/engine/japaneseLineText.ts";
 
 const ON = { hanRepair: true, readingHints: true };
 const HINTS_OFF = { hanRepair: true, readingHints: false };
@@ -10,9 +10,9 @@ test("display and analysis text are always the same length", () => {
   // The invariant the whole module exists to protect: every offset the
   // analyzer returns indexes the displayed text, so any transform here has to
   // map one character to one. These five lines are captured lyrics:
-  // 今宵も天（そら）は　明るく from アマツキツネ (see hints.test.ts);
+  // 今宵も天（そら）は　明るく from アマツキツネ (see readingHints.test.ts);
   // 夜ニ紛レ, 千本桜 夜ニ紛レ, 語るも無駄な　自分の言葉, and 磊々落々 反戦国家
-  // from 千本桜 (analyzer-checked 2026-08-05, japanese.test.ts).
+  // from 千本桜 (analyzer-checked 2026-08-05, japaneseAnnotation.test.ts).
   for (const source of [
     "今宵も天（そら）は　明るく",
     "夜ニ紛レ",

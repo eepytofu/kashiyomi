@@ -2,10 +2,10 @@
 // needs: what the user sees, and what the analyzer is given.
 
 import { repairJapaneseHan } from "./hanRepair.ts";
-import { maskHintBrackets, projectReadingHints, type ReadingHint } from "./hints.ts";
+import { maskHintBrackets, projectReadingHints, type ReadingHint } from "./readingHints.ts";
 import { kataToHira, usesKatakanaOkurigana } from "./kana.ts";
 
-export type LineTextOptions = {
+export type JapaneseLineTextOptions = {
   /** Rewrite Chinese glyph forms back to Japanese ones (梦见 → 夢見). */
   hanRepair: boolean;
   /** Consume authored readings: 天（そら） displays as 天 and reads そら. */
@@ -23,7 +23,7 @@ export type PreparedJapaneseLine = {
 
 export function prepareJapaneseLine(
   source: string,
-  options: LineTextOptions,
+  options: JapaneseLineTextOptions,
 ): PreparedJapaneseLine {
   // Repair always runs for analysis; the setting only picks what's shown. Otherwise turning it
   // off hands the analyzer 梦见てる and the line loses its furigana. It's 1:1, so offsets still

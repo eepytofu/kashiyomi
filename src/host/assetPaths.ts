@@ -15,7 +15,7 @@ export type AssetPaths = {
 /** Accepts a `dev-paths.json` written before `dictPath` became `dictDir`. */
 type DevPaths = Partial<AssetPaths> & { dictPath?: string };
 
-export function findPluginPath(): string | undefined {
+function findPluginPath(): string | undefined {
   const direct = (plugin as { pluginPath?: string }).pluginPath;
   if (typeof direct === "string" && direct !== "") return direct;
   if (typeof loadedPlugins === "object" && loadedPlugins) {

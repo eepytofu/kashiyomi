@@ -22,7 +22,7 @@ const HAN = /\p{Script=Han}/u;
  * Apply the corrections. Returns a new array; tokens that need no change are
  * passed through by reference.
  */
-export function applyHeteronymDefaults(
+export function correctInterrogativeReading(
   tokens: readonly AnalyzerToken[],
 ): AnalyzerToken[] {
   return tokens.map((token, index) => {

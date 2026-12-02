@@ -1,13 +1,33 @@
 // AI translation rows. Separate from rows.ts because they know about providers, languages,
 // secret keys and the cache count.
 
-import { t, tSongsCached } from "../i18n.ts";
+import { t, tSongsCached, type StringKey } from "../i18n.ts";
 import { getSettings, updateSettings, type Settings } from "../settings.ts";
 import { rescanTranslation } from "../annotator.ts";
 import { cachedTranslationCount, clearTranslationCache } from "../translator.ts";
 import { stopPendingTranslation } from "../translationLane.ts";
 import { dropdown } from "./dropdown.ts";
 import { row, rowText, textInput } from "./rows.ts";
+
+export function translationTextRow(
+  key: "aiBaseUrl" | "aiModel" | "aiCustomPrompt",
+  label: StringKey,
+  description: StringKey,
+  placeholder = "",
+): HTMLElement {
+  const el = row();
+  el.style.flexWrap = "wrap";
+  el.appendChild(rowText(t(label), t(description)));
+  const input = textInput(getSettings()[key]);
+  input.style.flex = "1 1 100%";
+  input.placeholder = placeholder;
+  input.onchange = () => {
+    updateSettings({ [key]: input.value });
+    rescanTranslation();
+  };
+  el.appendChild(input);
+  return el;
+}
 
 /**
  * `onProvider` updates only the rows the provider affects (base URL, model placeholder), so the

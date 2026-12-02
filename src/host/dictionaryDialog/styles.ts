@@ -1,6 +1,6 @@
 // Dictionary dialog: compact NCM geometry, semantic host-derived surfaces.
 
-export const SETUP_CSS = `
+export const DIALOG_CSS = `
 .kashiyomi-dictionary-dialog {
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
   margin: auto; overflow: auto; border: 1px solid var(--ky-divider); border-radius: 11px; padding: 18px 20px 20px;

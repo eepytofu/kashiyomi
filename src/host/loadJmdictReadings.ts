@@ -2,20 +2,20 @@
 // `npm run export-jmdict`; it stays out of the main bundle and is read from
 // disk only when a Japanese line first appears.
 
-import { jmdictReadings, type JmdictReadings } from "../engine/jmdictReadings.ts";
+import type { JmdictReadings } from "../engine/jmdictReadings.ts";
 import { log } from "./log.ts";
 
 let loading: Promise<JmdictReadings | undefined> | undefined;
 
-export function ensureJmdictReadings(
+export function loadJmdictReadings(
   jmdictPath: string,
 ): Promise<JmdictReadings | undefined> {
   loading ??= (async () => {
     try {
       const raw = await betterncm.fs.readFileText(jmdictPath);
-      const map = JSON.parse(raw) as Record<string, string>;
+      const readings = JSON.parse(raw) as JmdictReadings;
       log.info("jmdict readings loaded");
-      return jmdictReadings(map);
+      return readings;
     } catch (err) {
       log.warn("jmdict readings failed to load; abstentions stay unread", err);
       return undefined;

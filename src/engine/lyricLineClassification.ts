@@ -1,15 +1,15 @@
 // Keep sung text by default. Shape-only credits need a confirmed role in the same block.
 
-import type { LineTranslationState } from "./cjk.ts";
-import { creditedSingers, hasCreditShape, isCopyrightNotice, isCreditAnchor, isPartMarkerLine } from "./metadata.ts";
+import type { LineTranslationState } from "./lyricLanguage.ts";
+import { creditedSingers, hasCreditShape, isCopyrightNotice, isCreditAnchor, isPartMarkerLine } from "./lyricMetadata.ts";
 
 export type LineKind = "lyric" | "credit" | "marker" | "notice";
-export type ClassifiableLine = {
+export type LyricLineInput = {
   text: string;
   translation: LineTranslationState;
 };
 
-export function classifyLines(lines: readonly ClassifiableLine[]): LineKind[] {
+export function classifyLyricLines(lines: readonly LyricLineInput[]): LineKind[] {
   const singers = creditedSingers(lines);
   const kinds: LineKind[] = [];
   const candidates: number[] = [];

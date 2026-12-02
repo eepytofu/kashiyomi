@@ -2,17 +2,17 @@
 // the song's context helps; a line that itself looks Chinese still wins.
 
 import { hasChineseOnlyGlyphs, hasJapaneseOnlyGlyphs } from "./hanForms.ts";
-import { projectReadingHints } from "./hints.ts";
+import { projectReadingHints } from "./readingHints.ts";
 import { HAN_CHAR, KANA_CHAR, hasHan, hasKana } from "./kana.ts";
 import { toLatinPunctuation } from "./latinPunctuation.ts";
 import { romanizeMandarin, type PinyinOptions } from "./pinyin.ts";
 import { kanaToRomaji } from "./romaji.ts";
 
-export type CjkDocumentBranch = "japanese" | "chinese" | undefined;
-export type CjkLineRoute = "japanese" | "chinese" | "mixed" | undefined;
+export type LyricLanguage = "japanese" | "chinese" | undefined;
+type LineLanguage = LyricLanguage | "mixed";
 
-export type CjkDocumentContext = {
-  readonly branch: CjkDocumentBranch;
+type LyricLanguageContext = {
+  readonly primaryLanguage: LyricLanguage;
   /**
    * The song pairs kana-bearing Japanese lines with long kana-free Han lines,
    * so those Han lines are Chinese rather than kanji-only Japanese.
@@ -60,7 +60,7 @@ const HAN_RUN_CHINESE_LENGTH = 5;
  * in a different code range from normal kana, so without this a line written
  * that way reads as having no kana at all and gets routed as Chinese.
  */
-export function normalizeForDetection(line: string): string {
+function normalizeForDetection(line: string): string {
   return line.normalize("NFKC");
 }
 
@@ -98,15 +98,8 @@ function looksChinese(line: string): boolean {
   return hasChineseVocabulary(line) || hasChineseOnlyGlyphs(line);
 }
 
-/**
- * Classify the whole song. Chinese needs at least twice as many Han-only lines as kana lines, so a
- * small Japanese island can't flip it.
- */
-export function resolveDocumentBranch(lines: readonly string[]): CjkDocumentBranch {
-  return resolveDocumentContext(lines).branch;
-}
-
-export function resolveDocumentContext(lines: readonly string[]): CjkDocumentContext {
+// Estimate the song language separately from whether it contains both languages.
+export function detectSongLanguage(lines: readonly string[]): LyricLanguageContext {
   const occurrences = new Map<string, number>();
   for (const line of lines) occurrences.set(line, (occurrences.get(line) ?? 0) + 1);
   let kanaLines = 0;
@@ -134,31 +127,31 @@ export function resolveDocumentContext(lines: readonly string[]): CjkDocumentCon
     }
   }
 
-  let branch: CjkDocumentBranch;
-  if (kanaLines === 0 && hanOnlyLines === 0) branch = undefined;
-  else if (kanaLines === 0 && japaneseEvidenceLines > chineseEvidenceLines) branch = "japanese";
-  else if (chineseEvidenceLines > japaneseEvidenceLines && hanOnlyLines >= kanaLines * 2) branch = "chinese";
-  else if (kanaLines >= 1) branch = "japanese";
-  else branch = "chinese";
+  let primaryLanguage: LyricLanguage;
+  if (kanaLines === 0 && hanOnlyLines === 0) primaryLanguage = undefined;
+  else if (kanaLines === 0 && japaneseEvidenceLines > chineseEvidenceLines) primaryLanguage = "japanese";
+  else if (chineseEvidenceLines > japaneseEvidenceLines && hanOnlyLines >= kanaLines * 2) primaryLanguage = "chinese";
+  else if (kanaLines >= 1) primaryLanguage = "japanese";
+  else primaryLanguage = "chinese";
 
   // A second language has to show itself. Missing Japanese spelling isn't proof of Chinese (千本桜
   // is all four-kanji compounds), so require one line with real Chinese evidence plus a pattern
   // of kana-free lines.
   const bilingual =
     distinctKanaLines >= 2 && chineseEvidenceLines >= 1 && longHanOnlyLines >= 2;
-  return { branch, bilingual };
+  return { primaryLanguage, bilingual };
 }
 
 /** Route strong language cues before guessing from a sibling or the rest of the song. */
-export function resolveLineRoute(
+export function detectLineLanguage(
   rawLine: string,
-  doc: CjkDocumentBranch | CjkDocumentContext,
+  doc: LyricLanguage | LyricLanguageContext,
   translation: LineTranslationState = "unknown",
-): CjkLineRoute {
-  const context: CjkDocumentContext =
+): LineLanguage {
+  const context: LyricLanguageContext =
     typeof doc === "object" && doc !== null
       ? doc
-      : { branch: doc, bilingual: false };
+      : { primaryLanguage: doc, bilingual: false };
   const { displayText: line, hints } = projectReadingHints(normalizeForDetection(rawLine));
   const kana = hasKana(line);
   const han = hasHan(line);
@@ -167,17 +160,17 @@ export function resolveLineRoute(
   // (すみません). That is not a Japanese sentence: the Han is read as
   // Mandarin and the kana as romaji. Kana between Han, a second kana run,
   // or as much kana as Han is still a Japanese line.
-  if (kana && han && context.branch === "chinese" && isEdgeKanaLoan(line) && looksChinese(line)) return "mixed";
+  if (kana && han && context.primaryLanguage === "chinese" && isEdgeKanaLoan(line) && looksChinese(line)) return "mixed";
   if (kana) return "japanese";
   if (hasChineseVocabulary(line)) return "chinese";
   if (hasJapaneseOnlyGlyphs(line)) return "japanese";
   if (hints.length > 0 && !hasChineseOnlyGlyphs(line)) return "japanese";
   // A sibling supports Japanese in an otherwise Japanese song, including
   // uploads with simplified glyphs. Its absence is not evidence of Mandarin.
-  if (translation === "translated" && context.branch === "japanese") return "japanese";
+  if (translation === "translated" && context.primaryLanguage === "japanese") return "japanese";
   if (hasChineseOnlyGlyphs(line)) return "chinese";
   if (context.bilingual && hanCount(line) >= HAN_RUN_CHINESE_LENGTH) return "chinese";
-  return context.branch ?? "chinese";
+  return context.primaryLanguage ?? "chinese";
 }
 
 /**
@@ -247,7 +240,7 @@ function interiorScript(text: string): "han" | "kana" | "other" {
  * each kana run. Leading punctuation is kept, and each bracket stays with
  * the run it belongs to. Accepted reading hints are removed first.
  */
-export function projectMixedLineReading(
+export function romanizeMixedLine(
   text: string,
   options: PinyinOptions & { pinyin?: boolean; romaji?: boolean },
 ): string {

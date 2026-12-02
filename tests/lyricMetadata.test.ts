@@ -5,7 +5,7 @@ import {
   isCopyrightNotice,
   isCreditLine,
   isPartMarkerLine,
-} from "../src/engine/metadata.ts";
+} from "../src/engine/lyricMetadata.ts";
 
 test("detects the credits a japanese song actually ships with", () => {
   // Captured from the running app on 2026-08-03. NetEase writes the role
@@ -302,4 +302,15 @@ test("a label longer than the bound is not a credit, however valid its parts", (
   assert.equal(isCreditLine(`${long}: A`), false);
   // The same construction inside the bound is still recognized.
   assert.equal(isCreditLine("作词 & 作曲: A"), true);
+});
+
+// From the NetEase credits for 倔强. 他 is part of 吉他 (guitar), not a pronoun.
+test("instrument labels match as credits without accepting sentences as labels", () => {
+  assert.equal(isCreditLine("民谣吉他：怪兽"), true);
+  assert.equal(hasCreditShape("民谣吉他：怪兽"), true);
+  assert.equal(hasCreditShape("电吉他：怪兽 / 石头"), true);
+  assert.equal(hasCreditShape("吉他：蔡科俊"), true);
+  assert.equal(isCreditLine("钢琴：阿信 / 玛莎"), true);
+  assert.equal(hasCreditShape("他说：我不会回来了"), false);
+  assert.equal(hasCreditShape("我们都是他的孩子：致青春"), false);
 });

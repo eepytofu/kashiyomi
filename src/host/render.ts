@@ -3,7 +3,7 @@
 // small sublines inside the same element so they scroll with the line.
 
 import { panelLang } from "./i18n.ts";
-import type { JapaneseLineAnnotation } from "../engine/japanese.ts";
+import type { JapaneseLineAnnotation } from "../engine/japaneseAnnotation.ts";
 
 export const MARK_ATTR = "data-kashiyomi";
 /**

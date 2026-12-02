@@ -92,7 +92,7 @@ test("abstains rather than guessing", () => {
 
 test("a numeral the analyzer can already read is left alone", () => {
   // 二十歳 → ハタチ comes from SudachiDict; this module only fills abstentions,
-  // which is enforced at the call site in japanese.ts.
+  // which is enforced when annotating the line.
   assert.equal(readKnownPhrase("二十歳"), "はたち");
   assert.equal(readKnownPhrase("普通"), "");
 });

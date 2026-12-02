@@ -4,7 +4,7 @@
 import { t } from "../i18n.ts";
 import { renderJapaneseLine, renderPinyinRow } from "../render.ts";
 import { getSettings } from "../settings.ts";
-import { applyStyles } from "../styles.ts";
+import { applyStyles } from "../lyricStyles.ts";
 import { card, sectionTitle } from "./rows.ts";
 
 /**

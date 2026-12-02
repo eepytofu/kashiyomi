@@ -3,15 +3,15 @@
 // how to see the player's own translation row.
 
 import type { TranslationMeta } from "../engine/aiTranslation.ts";
-import type { CjkDocumentBranch, LineTranslationState } from "../engine/cjk.ts";
+import type { LyricLanguage, LineTranslationState } from "../engine/lyricLanguage.ts";
 import { hasHan, hasKana } from "../engine/kana.ts";
-import { scriptForFont, type ScriptLang } from "../engine/scriptLang.ts";
+import { selectCjkFontLanguage, type CjkFontLanguage } from "../engine/cjkFontLanguage.ts";
 import { MARK_ATTR, ROW_CLASS, SRC_ATTR } from "./render.ts";
 const LYRIC_ROOTS = ["ul.lyric", 'ul[class*="lyric"]', ".lyric-scroll"];
 const LYRIC_ROOT_SELECTOR = LYRIC_ROOTS.join(", ");
 const annotatedChildren = new WeakMap<HTMLElement, readonly ChildNode[]>();
 
-export function inLyricRoot(element: Element): boolean {
+export function isInLyricRoot(element: Element): boolean {
   return element.closest(LYRIC_ROOT_SELECTOR) !== null;
 }
 
@@ -166,36 +166,27 @@ export function isOriginalLyricElement(el: HTMLElement): boolean {
 export function applyScriptFont(
   el: HTMLElement,
   text: string,
-  branch?: CjkDocumentBranch,
+  primaryLanguage?: LyricLanguage,
 ): void {
-  const lang = scriptForFont(text, branchScript(branch));
+  const lang = selectCjkFontLanguage(text, fontLanguageFor(primaryLanguage));
   if (lang !== undefined) el.setAttribute("lang", lang);
 }
 
-/** The routing branch as a font tag. Two vocabularies for the same two languages. */
-function branchScript(branch: CjkDocumentBranch): ScriptLang {
-  if (branch === "japanese") return "ja";
-  if (branch === "chinese") return "zh";
+function fontLanguageFor(primaryLanguage: LyricLanguage): CjkFontLanguage {
+  if (primaryLanguage === "japanese") return "ja";
+  if (primaryLanguage === "chinese") return "zh";
   return undefined;
 }
 
-export function hasProviderTranslationSibling(el: HTMLElement): boolean {
+/** Treat a Han-only provider sibling as translation evidence, not a language guarantee. */
+export function providerTranslationHint(el: HTMLElement): LineTranslationState {
   let sibling = el.nextElementSibling;
   while (sibling) {
     if (sibling.tagName === "P") {
       const text = (sibling.textContent ?? "").trim();
-      if (hasHan(text) && !hasKana(text)) return true;
+      if (hasHan(text) && !hasKana(text)) return "translated";
     }
     sibling = sibling.nextElementSibling;
   }
-  return false;
-}
-
-/**
- * Whether NetEase is showing its own Chinese translation for this line.
- * Only meaningful when the song carries translations at all, which the
- * document context decides.
- */
-export function translationStateFor(el: HTMLElement): LineTranslationState {
-  return hasProviderTranslationSibling(el) ? "translated" : "untranslated";
+  return "untranslated";
 }

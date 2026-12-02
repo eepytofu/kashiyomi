@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { applyHeteronymDefaults } from "../src/engine/japaneseHeteronyms.ts";
+import { correctInterrogativeReading } from "../src/engine/interrogativeReading.ts";
 import type { AnalyzerToken } from "../src/engine/tokens.ts";
 
 // Constructed cases use the readings returned by Sudachi Full.
@@ -16,7 +16,7 @@ function token(surface: string, readingKana: string, start = 0): AnalyzerToken {
 }
 
 const readings = (tokens: readonly AnalyzerToken[]) =>
-  applyHeteronymDefaults(tokens).map((t) => t.readingKana);
+  correctInterrogativeReading(tokens).map((t) => t.readingKana);
 
 test("an explicit formal reading isn't forced into a different register", () => {
   assert.deepEqual(readings([token("私", "ワタクシ")]), ["ワタクシ"]);
@@ -60,7 +60,7 @@ test("a reading that is already right is not rewritten", () => {
 
 test("tokens needing no change are passed through unchanged", () => {
   const untouched = [token("空", "ソラ"), token("は", "ハ", 1)];
-  const out = applyHeteronymDefaults(untouched);
+  const out = correctInterrogativeReading(untouched);
   assert.equal(out[0], untouched[0], "same reference, not a copy");
   assert.equal(out[1], untouched[1]);
 });

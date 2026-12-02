@@ -12,10 +12,7 @@ export type PanelLang = "en" | "zh";
 
 const STRINGS = {
   en: {
-    dictAnalyzerLoading: "loading",
-    dictAnalyzerFailed: "failed to load",
     reannotate: "Re-annotate",
-    annotationsRefreshed: "Annotations refreshed.",
     sectionJapanese: "Japanese",
     sectionChinese: "Chinese",
     sectionFonts: "Fonts",
@@ -34,7 +31,7 @@ const STRINGS = {
     furiganaSizeDesc: "Reading size relative to the lyric text",
     jpFont: "Japanese font on Japanese lyrics",
     jpFontDesc: "",
-    fontStack: "Japanese font stack",
+    jpFontStack: "Japanese font stack",
     fontStackDesc: "Installed fonts, first choice to fallback",
     reset: "Reset",
     pinyin: "Pinyin line",
@@ -117,7 +114,6 @@ const STRINGS = {
     lyricDictNoticeDesc: "Show a line on Japanese lyrics while no dictionary is installed",
     debug: "Debug logging",
     debugDesc: "Verbose logs in the console and kashiyomi.log",
-    panelLanguage: "Panel language",
     // Hover text on the unlabelled EN/中文 toggle, so it has to say what the
     // control changes as well as what it leaves alone.
     panelLanguageDesc: "Language of this panel only. Does not affect lyrics or translation",
@@ -161,10 +157,7 @@ const STRINGS = {
     songsCached: (n: number) => (n === 1 ? "1 song stored" : `${n} songs stored`),
   },
   zh: {
-    dictAnalyzerLoading: "加载中",
-    dictAnalyzerFailed: "加载失败",
     reannotate: "重新标注",
-    annotationsRefreshed: "注音已刷新。",
     sectionJapanese: "日语",
     sectionChinese: "中文",
     sectionFonts: "字体",
@@ -183,7 +176,7 @@ const STRINGS = {
     furiganaSizeDesc: "相对歌词文字的读音大小",
     jpFont: "日语歌词使用日文字体",
     jpFontDesc: "",
-    fontStack: "日文字体栈",
+    jpFontStack: "日文字体栈",
     fontStackDesc: "已安装的字体，从首选到回退",
     reset: "重置",
     pinyin: "拼音行",
@@ -262,7 +255,6 @@ const STRINGS = {
     lyricDictNoticeDesc: "未安装日语词典时，在日语歌词上显示一行提示",
     debug: "调试日志",
     debugDesc: "在控制台和 kashiyomi.log 输出详细日志",
-    panelLanguage: "面板语言",
     panelLanguageDesc: "仅影响此面板的语言，不影响歌词与翻译",
     preview: "预览",
     about: "关于",

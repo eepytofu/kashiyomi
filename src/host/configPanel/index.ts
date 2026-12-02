@@ -9,7 +9,7 @@ import {
   DEFAULT_ZH_FONT_STACK,
   getSettings,
 } from "../settings.ts";
-import { PANEL_CSS } from "./css.ts";
+import { PANEL_CSS } from "./styles.ts";
 import { UI_ROOT_CLASS, ensureSharedStyles } from "../uiStyles.ts";
 import { dictionaryAvailable } from "../dictionary.ts";
 import { dictionaryRow } from "./dictionaryRow.ts";
@@ -22,11 +22,10 @@ import {
   readingOverridesRow,
   sectionTitle,
   sizeRow,
-  textRow,
   toggleRow,
   type BooleanSettingKey,
 } from "./rows.ts";
-import { apiKeysRow, clearCacheRow, providerRow, targetLangRow } from "./translationRows.ts";
+import { apiKeysRow, clearCacheRow, providerRow, targetLangRow, translationTextRow } from "./translationRows.ts";
 
 const REPO_URL = "https://github.com/eepytofu/kashiyomi";
 
@@ -130,7 +129,7 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   // `triggersRescan: false` throughout: a font change is styling, and restyling
   // does not need every line analyzed again.
   revealWhile(fonts, "useJpFont", t("jpFont"), t("jpFontDesc"), () => [
-    fontStackRow("jpFontStack", DEFAULT_JP_FONT_STACK, "fontStack", "fontStackDesc", refreshPreview),
+    fontStackRow("jpFontStack", DEFAULT_JP_FONT_STACK, "jpFontStack", "fontStackDesc", refreshPreview),
   ], { onChange: refreshPreview, triggersRescan: false });
   revealWhile(fonts, "useZhFont", t("zhFont"), t("zhFontDesc"), () => [
     fontStackRow("zhFontStack", DEFAULT_ZH_FONT_STACK, "zhFontStack", "fontStackDesc", refreshPreview),
@@ -145,10 +144,8 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   ai.appendChild(toggleRow("aiAutoTranslate", t("aiAuto"), t("aiAutoDesc"), rescanTranslation, false));
   ai.appendChild(toggleRow("aiSongContext", t("aiSongContext"), t("aiSongContextDesc"), rescanTranslation, false));
 
-  const baseUrlRow = textRow("aiBaseUrl", "aiBaseUrl", "aiBaseUrlDesc", {
-    placeholder: "https://api.openai.com/v1",
-  });
-  const modelRow = textRow("aiModel", "aiModel", "aiModelDesc", {});
+  const baseUrlRow = translationTextRow("aiBaseUrl", "aiBaseUrl", "aiBaseUrlDesc", "https://api.openai.com/v1");
+  const modelRow = translationTextRow("aiModel", "aiModel", "aiModelDesc");
   const modelPlaceholder = (provider: string): string =>
     provider === "gemini" ? "gemini-3.5-flash-lite" : "gpt-5.6-luna";
   // Both rows always exist; the provider only decides how they look. Rebuilding
@@ -167,7 +164,7 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   ai.appendChild(modelRow);
   applyProvider(getSettings().aiProvider);
   ai.appendChild(targetLangRow());
-  ai.appendChild(textRow("aiCustomPrompt", "aiCustomPrompt", "aiCustomPromptDesc", {}));
+  ai.appendChild(translationTextRow("aiCustomPrompt", "aiCustomPrompt", "aiCustomPromptDesc"));
   ai.appendChild(clearCacheRow());
   left.appendChild(ai);
 

@@ -12,10 +12,10 @@
 // Run: npm run bench
 //
 // Lines are real, from songs already captured into the test fixtures.
-import { classifyLines } from "../src/engine/lineKinds.ts";
-import { resolveDocumentContext, resolveLineRoute } from "../src/engine/cjk.ts";
-import { prepareJapaneseLine } from "../src/engine/lineText.ts";
-import { annotateJapaneseLine } from "../src/engine/japanese.ts";
+import { classifyLyricLines } from "../src/engine/lyricLineClassification.ts";
+import { detectSongLanguage, detectLineLanguage } from "../src/engine/lyricLanguage.ts";
+import { prepareJapaneseLine } from "../src/engine/japaneseLineText.ts";
+import { annotateJapaneseLine } from "../src/engine/japaneseAnnotation.ts";
 import { repairJapaneseHan } from "../src/engine/hanRepair.ts";
 import { romanizeMandarin } from "../src/engine/pinyin.ts";
 import { packPinyin, registerCompleteDict } from "../src/engine/pinyinLexicon.ts";
@@ -90,14 +90,14 @@ function bench(name, fn, iterations) {
 }
 
 const results = [];
-const jpDoc = resolveDocumentContext(JP_SONG);
-const zhDoc = resolveDocumentContext(ZH_SONG);
+const jpDoc = detectSongLanguage(JP_SONG);
+const zhDoc = detectSongLanguage(ZH_SONG);
 const classifiable = ZH_SONG.map((text) => ({ text, translation: "unknown" }));
 const opts = { hanRepair: true, readingHints: true };
 
-bench("cjk: document context", () => resolveDocumentContext(JP_SONG), 2000);
-bench("cjk: route one line", () => resolveLineRoute(JP_SONG[0], jpDoc), 20000);
-bench("lineKinds: classify song", () => classifyLines(classifiable), 2000);
+bench("cjk: document context", () => detectSongLanguage(JP_SONG), 2000);
+bench("cjk: route one line", () => detectLineLanguage(JP_SONG[0], jpDoc), 20000);
+bench("lineKinds: classify song", () => classifyLyricLines(classifiable), 2000);
 bench("hanRepair: one line", () => repairJapaneseHan(JP_SONG[0]), 20000);
 bench("lineText: prepare one line", () => prepareJapaneseLine(JP_SONG[0], opts), 20000);
 bench("japanese: annotate one line", () => annotateJapaneseLine(TOKEN_LINE, TOKENS), 20000);
@@ -105,9 +105,9 @@ bench("pinyin: romanize one line", () => romanizeMandarin(ZH_SONG[0], { tones: t
 
 // Whole-song figures, which is what the user actually waits through.
 const songPass = () => {
-  const doc = resolveDocumentContext(ZH_SONG);
+  const doc = detectSongLanguage(ZH_SONG);
   for (const line of ZH_SONG) {
-    if (resolveLineRoute(line, doc) === "chinese") romanizeMandarin(line, { tones: true, joinWords: true });
+    if (detectLineLanguage(line, doc) === "chinese") romanizeMandarin(line, { tones: true, joinWords: true });
   }
 };
 bench("whole song: 70 mandarin lines", songPass, 200);

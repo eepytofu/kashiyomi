@@ -1,7 +1,7 @@
 // Copying a lyric line should yield the lyric, not our annotations.
 
 import { ROW_CLASS } from "./render.ts";
-import { inLyricRoot } from "./lyricDom.ts";
+import { isInLyricRoot } from "./lyricDom.ts";
 
 /**
  * Rewrite copies made inside the lyric list, dropping our readings and reading
@@ -21,7 +21,7 @@ export function installCopyHandler(): void {
         ? (range.commonAncestorContainer as Element)
         : range.commonAncestorContainer.parentElement;
     // Leave every other selection on the page alone.
-    if (!container || !inLyricRoot(container) || !event.clipboardData) return;
+    if (!container || !isInLyricRoot(container) || !event.clipboardData) return;
 
     const fragment = range.cloneContents();
     const ruby = container.closest("ruby.kashiyomi-ruby");

@@ -1,16 +1,17 @@
 // Kashiyomi entry point. BetterNCM injects this bundle into the NCM renderer.
 
 import { parseApiKeys } from "./engine/apiKeys.ts";
-import { resetAnalysisCache } from "./host/analysisCache.ts";
+import { clearAnnotationCache } from "./host/annotationCache.ts";
 import { lyricState, rescan, startAnnotator } from "./host/annotator.ts";
+import { resolveAssetPaths } from "./host/assetPaths.ts";
 import { buildConfigPanel } from "./host/configPanel/index.ts";
-import { installCopyHandler } from "./host/copy.ts";
+import { installCopyHandler } from "./host/lyricClipboard.ts";
 import {
+  activeAnalyzerKey,
   activateDictionary,
   cancelDictionary,
   configureDictionary,
   dictionaryListenerCount,
-  dictionaryServeKey,
   dictionarySnapshot,
   installDictionary,
   onDictionaryChange,
@@ -18,10 +19,9 @@ import {
   waitForDictionaryRecovery,
 } from "./host/dictionary.ts";
 import { log } from "./host/log.ts";
-import { resolveAssetPaths } from "./host/paths.ts";
 import { getSettings, legacyDictionaryPreference } from "./host/settings.ts";
-import { openDictionarySetup } from "./host/setup/dialog.ts";
-import { applyStyles } from "./host/styles.ts";
+import { openDictionaryDialog } from "./host/dictionaryDialog/dialog.ts";
+import { applyStyles } from "./host/lyricStyles.ts";
 
 async function start(): Promise<void> {
   applyStyles();
@@ -37,19 +37,19 @@ async function start(): Promise<void> {
   startAnnotator(paths);
   installCopyHandler();
 
-  let served = dictionaryServeKey();
+  let analyzerKey = activeAnalyzerKey();
   onDictionaryChange(() => {
-    const next = dictionaryServeKey();
-    if (next === served) return;
-    served = next;
-    resetAnalysisCache();
+    const next = activeAnalyzerKey();
+    if (next === analyzerKey) return;
+    analyzerKey = next;
+    clearAnnotationCache();
     rescan();
   });
 
   const recovered = await waitForDictionaryRecovery();
   if (recovered.configured && recovered.analyzer.state !== "failed" &&
       !getSettings().dictSetupAnswered && recovered.installed.length === 0) {
-    openDictionarySetup({ firstRun: true });
+    openDictionaryDialog({ firstRun: true });
   }
 
   (window as unknown as Record<string, unknown>).kashiyomi = {
@@ -57,7 +57,7 @@ async function start(): Promise<void> {
     rescan,
     lyricState,
     dictionary: () => ({ ...dictionarySnapshot(), listeners: dictionaryListenerCount() }),
-    setup: (firstRun = false) => openDictionarySetup({ firstRun }),
+    setup: (firstRun = false) => openDictionaryDialog({ firstRun }),
     installDictionary,
     activateDictionary,
     removeDictionary,

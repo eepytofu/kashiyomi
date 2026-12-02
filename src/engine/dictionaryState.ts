@@ -51,6 +51,10 @@ const ERROR_CODES = ["notConfigured", "busy", "notInstalled", "diskSpace", "offl
 function member<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === "string" && values.includes(value as T);
 }
+
+export function isDictionaryErrorCode(value: unknown): value is DictionaryErrorCode {
+  return member(ERROR_CODES, value);
+}
 function count(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
@@ -85,8 +89,8 @@ export function parseDictionarySnapshot(value: unknown): DictionarySnapshot | un
     const raw = dictionary.operation as Record<string, unknown>;
     if (!count(raw.id) || !member(OPERATION_KINDS, raw.kind) || !member(OPERATION_STATES, raw.state) || !member(OPERATION_PHASES, raw.phase) || !count(raw.done) || !count(raw.total) || typeof raw.cancellable !== "boolean") return undefined;
     if (raw.edition !== null && raw.edition !== undefined && !edition(raw.edition)) return undefined;
-    if (raw.errorCode !== null && raw.errorCode !== undefined && !member(ERROR_CODES, raw.errorCode)) return undefined;
-    operation = { id: raw.id, kind: raw.kind, edition: edition(raw.edition) ? raw.edition : undefined, state: raw.state, phase: raw.phase, done: raw.done, total: raw.total, cancellable: raw.cancellable, errorCode: member(ERROR_CODES, raw.errorCode) ? raw.errorCode : undefined };
+    if (raw.errorCode !== null && raw.errorCode !== undefined && !isDictionaryErrorCode(raw.errorCode)) return undefined;
+    operation = { id: raw.id, kind: raw.kind, edition: edition(raw.edition) ? raw.edition : undefined, state: raw.state, phase: raw.phase, done: raw.done, total: raw.total, cancellable: raw.cancellable, errorCode: raw.errorCode ?? undefined };
   }
   return { configured: dictionary.configured, installed, active: edition(dictionary.active) ? dictionary.active : undefined, activeRevision: activeRevision ?? undefined, operation, analyzer: { state: analyzer.state } };
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { DictionarySnapshot } from "../src/engine/dictionaryState.ts";
-import { dictionaryDialogView, dictionaryEditionAction } from "../src/host/setup/viewState.ts";
+import { dictionaryDialogView, dictionaryEditionAction } from "../src/host/dictionaryDialog/dictionaryDialogState.ts";
 
 const EMPTY: DictionarySnapshot = {
   configured: true,

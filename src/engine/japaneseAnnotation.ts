@@ -4,7 +4,7 @@
 import { alignFurigana } from "./furigana.ts";
 import { kanaToRomaji } from "./romaji.ts";
 import { KANA_ONLY, kataToHira } from "./kana.ts";
-import type { ReadingHint } from "./hints.ts";
+import type { ReadingHint } from "./readingHints.ts";
 import { assertAnalyzerTokens, type AnalyzerToken } from "./tokens.ts";
 import { latinizeSegments } from "./latinPunctuation.ts";
 import { isNumeral, readCountedPhrase, readKanjiNumeral, readKnownPhrase } from "./numerals.ts";

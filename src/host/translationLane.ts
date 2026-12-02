@@ -1,7 +1,7 @@
 // The AI translation lane: one request per song, and the rows it produces.
 
 import { shouldDisplayTranslation } from "../engine/aiTranslation.ts";
-import { labelScript, targetLangScript } from "../engine/scriptLang.ts";
+import { detectCjkFontLanguage, cjkFontLanguageForTarget } from "../engine/cjkFontLanguage.ts";
 import { readTrackMeta } from "./lyricDom.ts";
 import { ROW_CLASS } from "./render.ts";
 import { getSettings } from "./settings.ts";
@@ -33,7 +33,7 @@ function attachTranslationRows(originals: readonly OriginalLine[], rows: readonl
   // The row sits inside the lyric <p>, so without its own lang it inherits the lyric's script
   // (a Chinese translation would appear in a Japanese font). Tag from what came back; the
   // target setting is only a fallback.
-  const targetFallback = targetLangScript(getSettings().aiTargetLang);
+  const targetFallback = cjkFontLanguageForTarget(getSettings().aiTargetLang);
   for (const [index, { el }] of originals.entries()) {
     const translated = rows?.[index];
     const existing = el.querySelector(".kashiyomi-tx");
@@ -48,7 +48,7 @@ function attachTranslationRows(originals: readonly OriginalLine[], rows: readonl
     row.textContent = translated;
     // Undefined for a translation with no Han at all, which is left untagged so
     // it takes the reading-row font like every other Latin row.
-    const lang = labelScript(translated, targetFallback);
+    const lang = detectCjkFontLanguage(translated, targetFallback);
     if (lang !== undefined) row.setAttribute("lang", lang);
     if (existing) existing.replaceWith(row);
     else el.appendChild(row);

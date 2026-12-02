@@ -1,10 +1,10 @@
 // The panel's building blocks: cards, rows, and the four row shapes every
 // setting is rendered with. Nothing here knows which settings exist.
 
-import { rescan, rescanTranslation } from "../annotator.ts";
-import { resetAnalysisCache } from "../analysisCache.ts";
+import { rescan } from "../annotator.ts";
+import { clearAnnotationCache } from "../annotationCache.ts";
 import { t, type StringKey } from "../i18n.ts";
-import { applyStyles } from "../styles.ts";
+import { applyStyles } from "../lyricStyles.ts";
 import {
   getSettings,
   MAX_FURIGANA_SIZE,
@@ -15,10 +15,6 @@ import {
 
 export type BooleanSettingKey = {
   [K in keyof Settings]-?: Settings[K] extends boolean ? K : never;
-}[keyof Settings];
-
-export type StringSettingKey = {
-  [K in keyof Settings]-?: Settings[K] extends string ? K : never;
 }[keyof Settings];
 
 export function sectionTitle(text: string): HTMLElement {
@@ -34,12 +30,8 @@ export function card(): HTMLElement {
   return el;
 }
 
-/**
- * One row of a card. Toggles use a `<label>` so clicking the text flips the
- * switch; every other row is an ordinary div.
- */
-export function row(tag: "div" | "label" = "div"): HTMLElement {
-  const el = document.createElement(tag);
+export function row(): HTMLElement {
+  const el = document.createElement("div");
   el.className = "kc-row";
   return el;
 }
@@ -92,7 +84,7 @@ export function toggleRow(
   box.onchange = () => {
     updateSettings({ [key]: box.checked });
     // Reading-affecting settings invalidate cached analysis.
-    if (key === "hanRepair" || key === "readingHints") resetAnalysisCache();
+    if (key === "hanRepair" || key === "readingHints") clearAnnotationCache();
     applyStyles();
     if (triggersRescan) rescan();
     if (onExtra) onExtra();
@@ -168,27 +160,6 @@ export function fontStackRow(
   return el;
 }
 
-export function textRow(
-  key: StringSettingKey,
-  labelKey: StringKey,
-  descKey: StringKey,
-  options: { placeholder?: string; password?: boolean },
-): HTMLElement {
-  const el = row();
-  el.style.flexWrap = "wrap";
-  el.appendChild(rowText(t(labelKey), t(descKey)));
-  const input = textInput(getSettings()[key]);
-  input.style.flex = "1 1 100%";
-  if (options.placeholder) input.placeholder = options.placeholder;
-  if (options.password) input.type = "password";
-  input.onchange = () => {
-    updateSettings({ [key]: input.value });
-    rescanTranslation();
-  };
-  el.appendChild(input);
-  return el;
-}
-
 /** The user's own word→reading list, as free text. */
 export function readingOverridesRow(): HTMLElement {
   const el = row();
@@ -205,7 +176,7 @@ export function readingOverridesRow(): HTMLElement {
   area.onblur = () => {
     if (area.value === getSettings().readingOverrides) return;
     updateSettings({ readingOverrides: area.value });
-    resetAnalysisCache();
+    clearAnnotationCache();
     rescan();
   };
   el.appendChild(area);

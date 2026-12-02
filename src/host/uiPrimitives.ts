@@ -26,22 +26,6 @@ export function uiButton(
   return element;
 }
 
-export function connectControl(
-  text: HTMLElement,
-  control: HTMLElement,
-): void {
-  const label = text.querySelector<HTMLElement>(".kc-label");
-  if (label) {
-    if (!label.id) label.id = uiId("label");
-    control.setAttribute("aria-labelledby", label.id);
-  }
-  const description = text.querySelector<HTMLElement>(".kc-desc");
-  if (description) {
-    if (!description.id) description.id = uiId("description");
-    control.setAttribute("aria-describedby", description.id);
-  }
-}
-
 export function liveRegion(className = ""): HTMLElement {
   const element = document.createElement("div");
   element.className = ["kui-live", className].filter(Boolean).join(" ");

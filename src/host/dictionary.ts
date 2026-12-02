@@ -2,7 +2,7 @@
 // release resolution, transfer state, filesystem path, or success inference.
 
 import type { DictionaryEdition } from "../engine/dictionarySource.ts";
-import type { DictionaryErrorCode, DictionarySnapshot } from "../engine/dictionaryState.ts";
+import type { DictionarySnapshot } from "../engine/dictionaryState.ts";
 import {
   nativeConfigureDictionary,
   nativeDictionaryActivate,
@@ -11,7 +11,7 @@ import {
   nativeDictionaryRemove,
   nativeDictionaryStatus,
   type NativeResult,
-} from "./native.ts";
+} from "./nativeClient.ts";
 import { log } from "./log.ts";
 
 const EMPTY: DictionarySnapshot = {
@@ -34,7 +34,7 @@ export function dictionaryAvailable(): boolean {
   return current.active !== undefined && current.analyzer.state === "ready";
 }
 
-export function dictionaryServeKey(): string {
+export function activeAnalyzerKey(): string {
   return `${current.active ?? ""}:${current.analyzer.state}:${current.activeRevision ?? ""}`;
 }
 
@@ -117,11 +117,6 @@ export function cancelDictionary(operationId: number): NativeResult<boolean> {
   const result = nativeDictionaryCancel(operationId);
   if (result.ok && result.value) startPolling();
   return result;
-}
-
-export function lastDictionaryError(): DictionaryErrorCode | undefined {
-  const operation = current.operation;
-  return operation?.state === "failed" ? operation.errorCode : undefined;
 }
 
 export function dictionaryListenerCount(): number {

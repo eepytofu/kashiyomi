@@ -4,7 +4,7 @@
 // reports which ones noticed. A mutation the suite survives is a hole in the
 // tests — or, once checked against a discriminating input, dead code.
 //
-//   node tools/mutation/run.mjs tools/mutation/cjk-mutations.json
+//   node tools/mutation/run.mjs tools/mutation/lyric-language-mutations.json
 //   node tools/mutation/run.mjs tools/mutation/engine-mutations.json <id>...
 //
 // Works in a temp copy, never the checkout, so a killed run can't leave a

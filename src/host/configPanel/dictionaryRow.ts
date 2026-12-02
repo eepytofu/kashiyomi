@@ -1,5 +1,5 @@
 import { dictionarySnapshot } from "../dictionary.ts";
-import { openDictionarySetup } from "../setup/dialog.ts";
+import { openDictionaryDialog } from "../dictionaryDialog/dialog.ts";
 import { t, tDictionaryPhase } from "../i18n.ts";
 import { paintWithDictionary } from "./lifecycle.ts";
 import { row, rowText } from "./rows.ts";
@@ -11,7 +11,7 @@ export function dictionaryRow(): HTMLElement {
   element.appendChild(text);
   const manage = document.createElement("button");
   manage.className = "kc-button kc-dictionary-manage";
-  manage.onclick = () => openDictionarySetup();
+  manage.onclick = () => openDictionaryDialog();
   element.appendChild(manage);
 
   const paint = (): void => {

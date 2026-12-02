@@ -165,7 +165,6 @@ export const PANEL_CSS = `
 .kashiyomi-config .kc-lang button:hover:not(.kc-active) { background: var(--kc-button-bg); }
 .kashiyomi-config .kc-lang button.kc-active { background: rgb(255, 58, 58); }
 /* The switches got a focus ring earlier; these are the remaining tab stops. */
-.kashiyomi-config .kc-button:focus-visible,
 .kashiyomi-config .kc-lang button:focus-visible { outline: 2px solid rgba(255, 58, 58, 0.75); outline-offset: 2px; }
 .kashiyomi-config .kc-preview { padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 14px; }
 .kashiyomi-config .kc-preview-line { font-size: 19px; line-height: 1.6; }

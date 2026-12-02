@@ -62,14 +62,13 @@ const ROLE_MORPHEMES = new Set([
   "op", "mv",
 ].map(normalizeLabel));
 
-// Review 2026-11-13 (markers and bigrams in cjk.ts already done):
+// Review 2026-11-13 (markers and bigrams in lyricLanguage.ts already done):
 // - Productive one-character roles (词, 曲, 作, 唱, …) match a one-character
 //   label at 1.00 by design — NetEase uploads write 词： and 曲：.
 // - Modifiers (和, 女, 主, 原, 翻, …) also reach 1.00 alone. The comment
 //   above only explains the two-character case (女声 is 1.00, 女X with a
 //   non-role X is 0.50). A one-character 和： or 钢： would classify as a
-//   credit. Left as-is: no captured false-positive lyric, and IDEAS parks
-//   mid-song credits until one exists. 情歌： is 1/2 and stays a lyric.
+//   credit. 情歌：scores 1/2 and stays a lyric.
 // - 歌 is both a Japanese role and everyday Chinese. Same 2/3 threshold
 //   protects 情歌 / 一首歌-shaped labels the way 給 was dropped from the
 //   marker set; do not drop 歌, because 作詞/歌： is a real credit.

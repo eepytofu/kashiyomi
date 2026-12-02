@@ -1,19 +1,8 @@
-// A lexical reading layer over the analyzer's output.
-
 import { HAN_CHAR, hiraToKata } from "./kana.ts";
 import type { AnalyzerToken } from "./tokens.ts";
 
-/** Surface → its single JMdict reading. Built by the export tool. */
-export type JmdictReadings = {
-  readonly get: (surface: string) => string | undefined;
-};
-
-/** Keep the parsed table rather than making a second index for the same data. */
-export function jmdictReadings(map: Readonly<Record<string, string>>): JmdictReadings {
-  return {
-    get: (surface) => Object.prototype.hasOwnProperty.call(map, surface) ? map[surface] : undefined,
-  };
-}
+/** Surface → its single JMdict reading, from the exported table. */
+export type JmdictReadings = Readonly<Record<string, string>>;
 
 /**
  * Fill readings the analyzer abstained on, returning a new token stream.
@@ -27,7 +16,9 @@ export function applyJmdictReadings(
   return tokens.map((token) => {
     // Kana-only surfaces have nothing to look up: the reading is the surface.
     if (token.readingKana !== "" || !HAN_CHAR.test(token.surface)) return token;
-    const found = readings.get(token.surface);
+    const found = Object.prototype.hasOwnProperty.call(readings, token.surface)
+      ? readings[token.surface]
+      : undefined;
     if (found === undefined) return token;
     return { ...token, readingKana: hiraToKata(found) };
   });

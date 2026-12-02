@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { annotateJapaneseLine } from "../src/engine/japanese.ts";
+import { annotateJapaneseLine } from "../src/engine/japaneseAnnotation.ts";
 import type { AnalyzerToken } from "../src/engine/tokens.ts";
 
 /**

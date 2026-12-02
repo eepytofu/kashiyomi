@@ -63,99 +63,99 @@
     "replace": "export const KANA_ONLY = /^[ぁ-ゖァ-ヺ]+$/u;"
   },
   {
-    "id": "hints/drop-okurigana-check",
-    "file": "src/engine/hints.ts",
+    "id": "readingHints/drop-okurigana-check",
+    "file": "src/engine/readingHints.ts",
     "what": "reading no longer has to end with the word's okurigana",
     "find": "    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;",
     "replace": "    if (REPEATED_CHANT.test(hira)) continue;"
   },
   {
-    "id": "hints/okurigana-check-no-normalize",
-    "file": "src/engine/hints.ts",
+    "id": "readingHints/okurigana-check-no-normalize",
+    "file": "src/engine/readingHints.ts",
     "what": "okurigana compared without katakana normalization",
     "find": "    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;",
     "replace": "    if (!reading.endsWith(okurigana) || REPEATED_CHANT.test(hira)) continue;"
   },
   {
-    "id": "hints/drop-chant-rejection",
-    "file": "src/engine/hints.ts",
+    "id": "readingHints/drop-chant-rejection",
+    "file": "src/engine/readingHints.ts",
     "what": "chant-echo parentheticals accepted as readings",
     "find": "    if (!hira.endsWith(kataToHira(okurigana)) || REPEATED_CHANT.test(hira)) continue;",
     "replace": "    if (!hira.endsWith(kataToHira(okurigana))) continue;"
   },
   {
-    "id": "hints/pattern-allow-space",
-    "file": "src/engine/hints.ts",
+    "id": "readingHints/pattern-allow-space",
+    "file": "src/engine/readingHints.ts",
     "what": "a spaced-off aside now counts as a reading hint",
     "find": "  /([\\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,8})[（(]([ぁ-ゖァ-ヺー]{1,24})[）)]/gu;",
     "replace": "  /([\\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,8})\\s*[（(]([ぁ-ゖァ-ヺー]{1,24})[）)]/gu;"
   },
   {
-    "id": "hints/pattern-allow-nonkana-reading",
-    "file": "src/engine/hints.ts",
+    "id": "readingHints/pattern-allow-nonkana-reading",
+    "file": "src/engine/readingHints.ts",
     "what": "parenthetical no longer has to be kana",
     "find": "  /([\\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,8})[（(]([ぁ-ゖァ-ヺー]{1,24})[）)]/gu;",
     "replace": "  /([\\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,8})[（(]([^）)]{1,24})[）)]/gu;"
   },
   {
-    "id": "hints/pattern-drop-okurigana-capture",
-    "file": "src/engine/hints.ts",
+    "id": "readingHints/pattern-drop-okurigana-capture",
+    "file": "src/engine/readingHints.ts",
     "what": "okurigana never captured as part of the word",
     "find": "  /([\\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,8})[（(]([ぁ-ゖァ-ヺー]{1,24})[）)]/gu;",
     "replace": "  /([\\p{Script=Han}々〆ヵヶ]{1,12})([ぁ-ゖー]{0,0})[（(]([ぁ-ゖァ-ヺー]{1,24})[）)]/gu;"
   },
   {
-    "id": "metadata/drop-lowercase",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/drop-lowercase",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "credit labels matched case-sensitively",
     "find": "  return label.replace(/[\\s·・]/gu, \"\").toLowerCase();",
     "replace": "  return label.replace(/[\\s·・]/gu, \"\");"
   },
   {
-    "id": "metadata/drop-space-strip",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/drop-space-strip",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "credit labels not stripped of spaces and interpuncts",
     "find": "  return label.replace(/[\\s·・]/gu, \"\").toLowerCase();",
     "replace": "  return label.toLowerCase();"
   },
   {
-    "id": "metadata/compound-any-part",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/compound-any-part",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "compound label accepted when only some parts are credits",
     "find": "  return parts.every((part) => roleCoverRatio(part) >= ROLE_COVER_MIN);",
     "replace": "  return parts.some((part) => roleCoverRatio(part) >= ROLE_COVER_MIN);"
   },
   {
-    "id": "metadata/cover-threshold-halved",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/cover-threshold-halved",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "a label only a third covered by role morphemes counts as a credit",
     "find": "const ROLE_COVER_MIN = 2 / 3;",
     "replace": "const ROLE_COVER_MIN = 1 / 3;"
   },
   {
-    "id": "metadata/cover-threshold-exclusive",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/cover-threshold-exclusive",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "a label covered exactly to the threshold is rejected, dropping 录音室",
     "find": "  return parts.every((part) => roleCoverRatio(part) >= ROLE_COVER_MIN);",
     "replace": "  return parts.every((part) => roleCoverRatio(part) > ROLE_COVER_MIN);"
   },
   {
-    "id": "metadata/cover-without-skip",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/cover-without-skip",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "cover must be contiguous, so an uncoverable character fails the whole label as it did before",
     "find": "    if (best[start]! > best[start + 1]!) best[start + 1] = best[start]!;",
     "replace": ""
   },
   {
-    "id": "metadata/allow-empty-value",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/allow-empty-value",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "credit line no longer needs a value after the colon",
     "find": "  /^\\s*(?:\\d{1,3}\\s*[.．、)]\\s*)?([\\p{L}\\p{N}][\\p{L}\\p{N}\\s&/・·,，、-]{0,40}?)\\s*[:：]\\s*(\\S.*)$/u;",
     "replace": "  /^\\s*(?:\\d{1,3}\\s*[.．、)]\\s*)?([\\p{L}\\p{N}][\\p{L}\\p{N}\\s&/・·,，、-]{0,40}?)\\s*[:：]\\s*(.*)$/u;"
   },
   {
-    "id": "metadata/label-length-unbounded",
-    "file": "src/engine/metadata.ts",
+    "id": "lyricMetadata/label-length-unbounded",
+    "file": "src/engine/lyricMetadata.ts",
     "what": "credit label length bound removed",
     "find": "[\\p{L}\\p{N}\\s&/・·,，、-]{0,40}?)",
     "replace": "[\\p{L}\\p{N}\\s&/・·,，、-]{0,400}?)"
@@ -210,162 +210,162 @@
     "replace": "  if (hanRuns.length === 0) return [{ start: 0, end: surface.length, reading: kataToHira(readingKana) }];"
   },
   {
-    "id": "japanese/drop-sokuon-carry",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-sokuon-carry",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "token-final っ no longer geminates across the boundary",
     "find": "    if (!isFinal && hira.endsWith(\"っ\")) {",
     "replace": "    if (false && !isFinal && hira.endsWith(\"っ\")) {"
   },
   {
-    "id": "japanese/sokuon-carry-when-final",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/sokuon-carry-when-final",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "sokuon carried off the end of the line too",
     "find": "    if (!isFinal && hira.endsWith(\"っ\")) {",
     "replace": "    if (hira.endsWith(\"っ\")) {"
   },
   {
-    "id": "japanese/drop-particle-wa",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-particle-wa",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "particle は voiced as ha",
     "find": "  if (surface === \"は\") return \"wa\";",
     "replace": "  if (false) return \"wa\";"
   },
   {
-    "id": "japanese/drop-particle-pos-check",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-particle-pos-check",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "any は becomes wa, not just the particle",
     "find": "  if (token.partOfSpeech !== \"particle\") return undefined;",
     "replace": "  if (false) return undefined;"
   },
   {
-    "id": "japanese/hint-overlap-inclusive",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/hint-overlap-inclusive",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "hint/token overlap test made inclusive at the edges",
     "find": "    const hint = hints.find((h) => h.start < token.end && h.end > token.start);",
     "replace": "    const hint = hints.find((h) => h.start <= token.end && h.end >= token.start);"
   },
   {
-    "id": "japanese/drop-hint-run-grouping",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-hint-run-grouping",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "a hint spanning several tokens no longer groups them",
     "find": "    while (last + 1 < tokens.length && tokens[last + 1]!.start < hint.end) last += 1;",
     "replace": "    while (false) last += 1;"
   },
   {
-    "id": "japanese/drop-context-kana-check",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-context-kana-check",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "non-kana context around a hint is voiced anyway",
     "find": "    const voicedKana = prefixOk && suffixOk ? prefix + hint.reading + suffix : hint.reading;",
     "replace": "    const voicedKana = prefix + hint.reading + suffix;"
   },
   {
-    "id": "japanese/drop-authored-alignment",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-authored-alignment",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "authored hints never anchored on okurigana",
     "find": "    const authored = alignFurigana(hintSurface, hint.reading);",
     "replace": "    const authored = [];"
   },
   {
-    "id": "japanese/drop-no-space-after",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-no-space-after",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "romaji spacing ignores trailing punctuation",
     "find": "    NO_SPACE_AFTER.test(parts[parts.length - 1]?.text ?? \"\");",
     "replace": "    false;"
   },
   {
-    "id": "japanese/drop-empty-romaji-guard",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-empty-romaji-guard",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "empty romaji parts appended",
     "find": "  if (romaji === \"\") return;",
     "replace": "  if (false) return;"
   },
   {
-    "id": "japanese/furigana-sorted-descending",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/furigana-sorted-descending",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "furigana segments ordered back to front",
     "find": "  furigana.sort((a, b) => a.start - b.start);",
     "replace": "  furigana.sort((a, b) => b.start - a.start);"
   },
   {
-    "id": "japanese/surface-fallback-removed",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/surface-fallback-removed",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "tokens with no reading voice as empty instead of their surface",
     "find": "        const kana = token.readingKana !== \"\" ? token.readingKana : token.surface;",
     "replace": "        const kana = token.readingKana;"
   },
   {
-    "id": "lineKinds/drop-marker-check",
-    "file": "src/engine/lineKinds.ts",
+    "id": "lyricLineClassification/drop-marker-check",
+    "file": "src/engine/lyricLineClassification.ts",
     "what": "singer markers fall through to the credit tests",
     "find": "    } else if (isPartMarkerLine(text, singers)) {",
     "replace": "    } else if (false && isPartMarkerLine(text, singers)) {"
   },
   {
-    "id": "lineKinds/shape-accepts-translated",
-    "file": "src/engine/lineKinds.ts",
+    "id": "lyricLineClassification/shape-accepts-translated",
+    "file": "src/engine/lyricLineClassification.ts",
     "what": "a translated opening line counts as a credit",
     "find": "      if (translation !== \"translated\" && hasCreditShape(text)) candidates.push(index);",
     "replace": "      if (hasCreditShape(text)) candidates.push(index);"
   },
   {
-    "id": "lineKinds/drop-credit-run",
-    "file": "src/engine/lineKinds.ts",
+    "id": "lyricLineClassification/drop-credit-run",
+    "file": "src/engine/lyricLineClassification.ts",
     "what": "credit blocks are left to the translation-gated fallback alone",
     "find": "    if (anchored) {",
     "replace": "    if (false && anchored) {"
   },
   {
-    "id": "lineKinds/run-unanchored",
-    "file": "src/engine/lineKinds.ts",
+    "id": "lyricLineClassification/run-unanchored",
+    "file": "src/engine/lyricLineClassification.ts",
     "what": "a credit-shaped line opens a run with no listed credit to anchor it",
     "find": "    if (anchored) {",
     "replace": "    if (true) {"
   },
   {
-    "id": "lineKinds/run-never-breaks",
-    "file": "src/engine/lineKinds.ts",
+    "id": "lyricLineClassification/run-never-breaks",
+    "file": "src/engine/lyricLineClassification.ts",
     "what": "a run swallows the sung lines instead of stopping at the first one",
     "find": "      else endBlock();",
     "replace": "      else { /* keep growing */ }"
   },
   {
-    "id": "lineKinds/run-grows-forward-only",
-    "file": "src/engine/lineKinds.ts",
+    "id": "lyricLineClassification/run-grows-forward-only",
+    "file": "src/engine/lyricLineClassification.ts",
     "what": "a credit block is only ever found by growing down, so a block at the foot of the song is missed",
     "find": "      if (translation !== \"translated\" && hasCreditShape(text)) candidates.push(index);",
     "replace": "      if (anchored && translation !== \"translated\" && hasCreditShape(text)) candidates.push(index);"
   },
   {
-    "id": "lineText/hints-off-still-strips",
-    "file": "src/engine/lineText.ts",
+    "id": "japaneseLineText/hints-off-still-strips",
+    "file": "src/engine/japaneseLineText.ts",
     "what": "hints off rewrites the display instead of leaving NetEase's line alone",
     "find": "  const display = options.readingHints ? projectReadingHints(shown) : { displayText: shown, hints: [] };",
     "replace": "  const display = projectReadingHints(shown);"
   },
   {
-    "id": "lineText/analyzer-sees-brackets",
-    "file": "src/engine/lineText.ts",
+    "id": "japaneseLineText/analyzer-sees-brackets",
+    "file": "src/engine/japaneseLineText.ts",
     "what": "with hints off the analyzer is handed the bracketed line",
     "find": "? maskHintBrackets(repaired)",
     "replace": "? repaired"
   },
   {
-    "id": "lineText/okurigana-unconditional",
-    "file": "src/engine/lineText.ts",
+    "id": "japaneseLineText/okurigana-unconditional",
+    "file": "src/engine/japaneseLineText.ts",
     "what": "every line is converted to hiragana, not just okurigana lines",
     "find": "  const analysisText = usesKatakanaOkurigana(unbracketed)\n    ? kataToHira(unbracketed)\n    : unbracketed;",
     "replace": "  const analysisText = kataToHira(unbracketed);"
   },
   {
-    "id": "lineText/drop-han-repair",
-    "file": "src/engine/lineText.ts",
+    "id": "japaneseLineText/drop-han-repair",
+    "file": "src/engine/japaneseLineText.ts",
     "what": "the kanji repair setting stops affecting the display, so repair never appears to run",
     "find": "  const shown = options.hanRepair ? repaired : source;",
     "replace": "  const shown = source;"
   },
   {
-    "id": "lineText/repair-gates-analysis",
-    "file": "src/engine/lineText.ts",
+    "id": "japaneseLineText/repair-gates-analysis",
+    "file": "src/engine/japaneseLineText.ts",
     "what": "analysis follows the display setting again, so repair off means OOV and no furigana",
     "find": ": repaired === shown ? display.displayText : projectReadingHints(repaired).displayText;",
     "replace": ": display.displayText;"
@@ -490,15 +490,8 @@
     "replace": "    if (false) {"
   },
   {
-    "id": "romaji/drop-particle-wa",
-    "file": "src/engine/japanese.ts",
-    "what": "the topic particle は romanizes as ha",
-    "find": "  if (surface === \"は\") return \"wa\";",
-    "replace": "  if (surface === \"はは\") return \"wa\";"
-  },
-  {
     "id": "romaji/drop-particle-he",
-    "file": "src/engine/japanese.ts",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "the particle へ romanizes as he",
     "find": "  if (surface === \"へ\") return \"e\";",
     "replace": "  if (surface === \"へへ\") return \"e\";"
@@ -511,13 +504,6 @@
     "replace": "      out += \"n\";"
   },
   {
-    "id": "romaji/surface-fallback-dropped",
-    "file": "src/engine/japanese.ts",
-    "what": "a token with no reading romanizes as empty instead of its surface",
-    "find": "        const kana = token.readingKana !== \"\" ? token.readingKana : token.surface;",
-    "replace": "        const kana = token.readingKana;"
-  },
-  {
     "id": "pinyin/no-tone-sandhi",
     "file": "src/engine/pinyin.ts",
     "what": "一 and 不 keep their plain tone instead of the written change",
@@ -525,29 +511,29 @@
     "replace": "    toneSandhi: false,"
   },
   {
-    "id": "heteronyms/nani-never-corrected",
-    "file": "src/engine/japaneseHeteronyms.ts",
+    "id": "interrogativeReading/nani-never-corrected",
+    "file": "src/engine/interrogativeReading.ts",
     "what": "何 keeps ナン everywhere, so 何も reads nan mo",
     "find": "  if (token.surface !== \"何\" || token.readingKana !== NAN) return undefined;",
     "replace": "  if (true) return undefined;"
   },
   {
-    "id": "heteronyms/nani-ignores-assimilation",
-    "file": "src/engine/japaneseHeteronyms.ts",
+    "id": "interrogativeReading/nani-ignores-assimilation",
+    "file": "src/engine/interrogativeReading.ts",
     "what": "何 before a coronal is read なに, so 何だ becomes nani da",
     "find": "  if (HAN.test(following) || CORONAL.has(following)) return undefined;",
     "replace": "  if (HAN.test(following)) return undefined;"
   },
   {
-    "id": "heteronyms/nani-before-kanji",
-    "file": "src/engine/japaneseHeteronyms.ts",
+    "id": "interrogativeReading/nani-before-kanji",
+    "file": "src/engine/interrogativeReading.ts",
     "what": "何 before kanji is read なに, so an unabsorbed 何人 becomes nani nin",
     "find": "  if (HAN.test(following) || CORONAL.has(following)) return undefined;",
     "replace": "  if (CORONAL.has(following)) return undefined;"
   },
   {
-    "id": "heteronyms/bare-nani-stays-nan",
-    "file": "src/engine/japaneseHeteronyms.ts",
+    "id": "interrogativeReading/bare-nani-stays-nan",
+    "file": "src/engine/interrogativeReading.ts",
     "what": "a line-final 何 keeps ナン, though a bare interrogative 何 is なに",
     "find": "  if (following === \"\") return NANI;",
     "replace": "  if (following === \"\") return undefined;"
@@ -651,46 +637,46 @@
     "replace": "  return parts.join(\" \");"
   },
   {
-    "id": "scriptLang/drop-kana-rung",
-    "file": "src/engine/scriptLang.ts",
+    "id": "cjkFontLanguage/drop-kana-rung",
+    "file": "src/engine/cjkFontLanguage.ts",
     "what": "kana no longer decides, so a mixed line falls through to the caller's fallback",
     "find": "  if (hasKana(text)) return \"ja\";",
     "replace": "  if (false) return \"ja\";"
   },
   {
-    "id": "scriptLang/japanese-outranks-chinese",
-    "file": "src/engine/scriptLang.ts",
+    "id": "cjkFontLanguage/japanese-outranks-chinese",
+    "file": "src/engine/cjkFontLanguage.ts",
     "what": "a japanese glyph form is checked before chinese evidence",
     "find": "  if (hasChineseOnlyGlyphs(text)) return \"zh\";\n  if (hasJapaneseOnlyGlyphs(text)) return \"ja\";",
     "replace": "  if (hasJapaneseOnlyGlyphs(text)) return \"ja\";\n  if (hasChineseOnlyGlyphs(text)) return \"zh\";"
   },
   {
-    "id": "scriptLang/han-fallback-ignored",
-    "file": "src/engine/scriptLang.ts",
+    "id": "cjkFontLanguage/han-fallback-ignored",
+    "file": "src/engine/cjkFontLanguage.ts",
     "what": "ambiguous han text is left untagged instead of taking the caller's evidence",
     "find": "  if (hasHan(text)) return hanFallback;",
     "replace": "  if (hasHan(text)) return undefined;"
   },
   {
-    "id": "scriptLang/target-not-trimmed",
-    "file": "src/engine/scriptLang.ts",
+    "id": "cjkFontLanguage/target-not-trimmed",
+    "file": "src/engine/cjkFontLanguage.ts",
     "what": "a target language with surrounding whitespace stops matching",
     "find": "  const name = target.trim();",
     "replace": "  const name = target;"
   },
   {
-    "id": "scriptLang/font-fallback-abstains",
-    "file": "src/engine/scriptLang.ts",
+    "id": "cjkFontLanguage/font-fallback-abstains",
+    "file": "src/engine/cjkFontLanguage.ts",
     "what": "a line with no CJK goes untagged, so a Latin-named marker keeps NCM's default font",
-    "find": "  return labelScript(text, fallback) ?? fallback;",
-    "replace": "  return labelScript(text, fallback);"
+    "find": "  return detectCjkFontLanguage(text, fallback) ?? fallback;",
+    "replace": "  return detectCjkFontLanguage(text, fallback);"
   },
   {
-    "id": "scriptLang/font-fallback-overrules",
-    "file": "src/engine/scriptLang.ts",
+    "id": "cjkFontLanguage/font-fallback-overrules",
+    "file": "src/engine/cjkFontLanguage.ts",
     "what": "the document branch overrules the line's own script instead of filling silence",
-    "find": "  return labelScript(text, fallback) ?? fallback;",
-    "replace": "  return fallback ?? labelScript(text, fallback);"
+    "find": "  return detectCjkFontLanguage(text, fallback) ?? fallback;",
+    "replace": "  return fallback ?? detectCjkFontLanguage(text, fallback);"
   },
   {
     "id": "hanRepair/converts-kyujitai-too",
@@ -729,7 +715,7 @@
   },
   {
     "id": "numerals/drop-abstention",
-    "file": "src/engine/japanese.ts",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "the numeral reader overrides readings the analyzer already produced",
     "find": "  if (token.readingKana !== \"\" || !isNumeral(token.surface)) return undefined;",
     "replace": "  if (!isNumeral(token.surface)) return undefined;"
@@ -763,36 +749,36 @@
     "replace": "    if (!HAN_CHAR.test(token.surface)) return token;"
   },
   {
-    "id": "japanese/no-word-joining",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/no-word-joining",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "every analyzer token gets its own romaji word again, so 忘れた is 'wasure ta'",
     "find": "        appendRomaji(romajiParts, romaji, joined || attaches, \"inferred\");",
     "replace": "        appendRomaji(romajiParts, romaji, joined, \"inferred\");"
   },
   {
-    "id": "japanese/auxiliary-ignores-previous",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/auxiliary-ignores-previous",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "an auxiliary joins whatever precedes it, so 学生だった becomes 'gakuseidatta'",
     "find": "    (previousPos === \"動詞\" || previousPos === \"助動詞\" || previousPos === \"形容詞\")",
     "replace": "    true"
   },
   {
-    "id": "japanese/copula-joins",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/copula-joins",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "です is treated as an inflection, so 学生です becomes 'gakuseidesu'",
     "find": "    token.surface !== \"です\" &&\n",
     "replace": ""
   },
   {
-    "id": "japanese/te-form-any-conjunctive",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/te-form-any-conjunctive",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "every conjunctive particle joins, so 行くけれど becomes 'ikukeredo'",
     "find": " && TE_FORM.has(token.surface)",
     "replace": ""
   },
   {
-    "id": "japanese/drop-prefix-rule",
-    "file": "src/engine/japanese.ts",
+    "id": "japaneseAnnotation/drop-prefix-rule",
+    "file": "src/engine/japaneseAnnotation.ts",
     "what": "a prefix starts its own word, so お花 becomes 'o hana'",
     "find": "  if (previousPos === \"接頭辞\") return true;\n",
     "replace": ""

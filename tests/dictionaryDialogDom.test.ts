@@ -7,7 +7,7 @@ import type { DictionarySnapshot } from "../src/engine/dictionaryState.ts";
 import {
   createDictionaryDialog,
   type DictionaryDialogDependencies,
-} from "../src/host/setup/dialog.ts";
+} from "../src/host/dictionaryDialog/dialog.ts";
 
 const domWindow = new Window({ url: "https://kashiyomi.test/" });
 for (const [name, value] of Object.entries({
