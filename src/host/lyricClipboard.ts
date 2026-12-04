@@ -25,7 +25,11 @@ export function installCopyHandler(): void {
 
     const fragment = range.cloneContents();
     const ruby = container.closest("ruby.kashiyomi-ruby");
-    const ours = fragment.querySelectorAll(`${ruby ? "rt" : "ruby.kashiyomi-ruby rt"}, .${ROW_CLASS}`);
+    const insideTx = container.closest(".kashiyomi-tx") !== null;
+    const selector = insideTx
+      ? `${ruby ? "rt" : "ruby.kashiyomi-ruby rt"}, .${ROW_CLASS}`
+      : `${ruby ? "rt" : "ruby.kashiyomi-ruby rt"}, .${ROW_CLASS}, .kashiyomi-tx`;
+    const ours = fragment.querySelectorAll(selector);
     if (ours.length === 0) return;
     for (const node of ours) node.remove();
 

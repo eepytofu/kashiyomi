@@ -13,6 +13,8 @@ export type Dropdown = {
   readonly el: HTMLElement;
   /** Move the selection from outside, without firing `onChange`. */
   readonly setValue: (value: string) => void;
+  /** Replace the option list in place without rebuilding the row or firing `onChange`. */
+  readonly setOptions: (options: readonly DropdownOption[], nextValue?: string) => void;
 };
 
 let nextId = 0;
@@ -24,7 +26,8 @@ export function dropdown(config: {
   /** Announced to screen readers, since the visible label is the row's. */
   label?: string;
 }): Dropdown {
-  const { options, onChange } = config;
+  let options: readonly DropdownOption[] = config.options;
+  const { onChange } = config;
   const id = `kc-menu-${nextId++}`;
 
   const el = document.createElement("span");
@@ -48,22 +51,27 @@ export function dropdown(config: {
   menu.setAttribute("role", "listbox");
   menu.hidden = true;
 
-  const items = options.map((option, index) => {
-    const item = document.createElement("div");
-    item.className = "kc-menu-item";
-    item.id = `${id}-${index}`;
-    item.setAttribute("role", "option");
-    item.textContent = option.label;
-    // Mouse down rather than click, and prevented, so the trigger keeps focus:
-    // a plain click blurs the button first and closes the menu under the cursor.
-    item.onmousedown = (event) => {
-      event.preventDefault();
-      commit(index);
-    };
-    item.onmouseenter = () => highlight(index);
-    menu.appendChild(item);
-    return item;
-  });
+  let items: HTMLElement[] = [];
+  const buildItems = (): void => {
+    menu.textContent = "";
+    items = options.map((option, index) => {
+      const item = document.createElement("div");
+      item.className = "kc-menu-item";
+      item.id = `${id}-${index}`;
+      item.setAttribute("role", "option");
+      item.textContent = option.label;
+      // Mouse down rather than click, and prevented, so the trigger keeps focus:
+      // a plain click blurs the button first and closes the menu under the cursor.
+      item.onmousedown = (event) => {
+        event.preventDefault();
+        commit(index);
+      };
+      item.onmouseenter = () => highlight(index);
+      menu.appendChild(item);
+      return item;
+    });
+  };
+  buildItems();
   el.appendChild(menu);
 
   let value = config.value;
@@ -218,6 +226,14 @@ export function dropdown(config: {
       value = next;
       active = options.findIndex((o) => o.value === next);
       paint();
+    },
+    setOptions: (nextOptions: readonly DropdownOption[], nextValue?: string) => {
+      options = nextOptions;
+      if (nextValue !== undefined) value = nextValue;
+      buildItems();
+      active = options.findIndex((o) => o.value === value);
+      paint();
+      if (open) place();
     },
   };
 }

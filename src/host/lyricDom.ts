@@ -70,18 +70,53 @@ export function readTrackMeta(): TranslationMeta {
   };
 }
 
+/**
+ * True only when NCM's lyrics view is actually open onscreen. NCM keeps
+ * `#vinyl-page-container` and `ul.lyric` mounted offscreen (`translateY(100%)`)
+ * when closed and toggles `body.vinyl-mode` when the user opens it.
+ */
+export function isLyricsPageVisible(): boolean {
+  const vinyl = document.getElementById("vinyl-page-container");
+  if (vinyl) {
+    if (!document.body.classList.contains("vinyl-mode")) return false;
+    const list = vinyl.querySelector<HTMLElement>(LYRIC_ROOT_SELECTOR) ?? vinyl;
+    const rect = list.getBoundingClientRect();
+    // In headless/unit DOMs without layout, rect is all zeros; vinyl-mode alone decides.
+    if (rect.height > 0 || rect.width > 0) {
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    }
+    return true;
+  }
+  const root = document.querySelector<HTMLElement>(LYRIC_ROOT_SELECTOR);
+  if (!root) return true;
+  const style = getComputedStyle(root);
+  return style.display !== "none" && style.visibility !== "hidden";
+}
+
+/** Notify when the user opens the lyrics page so a playing song translates right away. */
+export function watchLyricsVisibility(onVisible: () => void): () => void {
+  let wasVisible = isLyricsPageVisible();
+  const observer = new MutationObserver(() => {
+    const nowVisible = isLyricsPageVisible();
+    if (nowVisible && !wasVisible) onVisible();
+    wasVisible = nowVisible;
+  });
+  observer.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
 // Reads the line's text with our own markup (reading rows, rt readings)
 // stripped, so an annotated element compares equal to what we rendered and a
 // recycled element compares as fresh text.
 function renderedText(el: HTMLElement): string {
-  if (!el.querySelector(`.${ROW_CLASS}, ruby.kashiyomi-ruby`)) {
+  if (!el.querySelector(`.${ROW_CLASS}, .kashiyomi-tx, ruby.kashiyomi-ruby`)) {
     return (el.textContent ?? "").trim();
   }
   // Skip the annotation subtrees without cloning all their nodes.
   const walker = el.ownerDocument.createTreeWalker(el, 5, {
     acceptNode(node) {
       if (node.nodeType === 3) return 1;
-      return (node as Element).matches(`.${ROW_CLASS}, rt`) ? 2 : 3;
+      return (node as Element).matches(`.${ROW_CLASS}, .kashiyomi-tx, rt`) ? 2 : 3;
     },
   });
   let text = "";
@@ -119,11 +154,11 @@ export function isAnnotatedFrom(el: HTMLElement, source: string): boolean {
 export function clearAnnotation(el: HTMLElement): void {
   const source = el.getAttribute(SRC_ATTR);
   if (source !== null && stillOwnsLine(el) && renderedText(el) === el.getAttribute(MARK_ATTR)) {
-    if (source !== el.getAttribute(MARK_ATTR) || el.querySelector(`.${ROW_CLASS}, ruby.kashiyomi-ruby`)) {
+    if (source !== el.getAttribute(MARK_ATTR) || el.querySelector(`.${ROW_CLASS}, .kashiyomi-tx, ruby.kashiyomi-ruby`)) {
       el.textContent = source;
     }
   } else if (source !== null) {
-    for (const row of el.querySelectorAll(`.${ROW_CLASS}`)) row.remove();
+    for (const row of el.querySelectorAll(`.${ROW_CLASS}, .kashiyomi-tx`)) row.remove();
     for (const ruby of el.querySelectorAll("ruby.kashiyomi-ruby")) {
       ruby.querySelector("rt")?.remove();
       ruby.replaceWith(...ruby.childNodes);

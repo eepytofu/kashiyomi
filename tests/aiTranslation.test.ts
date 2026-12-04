@@ -2,7 +2,10 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
   SONG_CONTEXT_MAX,
+  buildRetryTranslationPrompt,
   buildTranslationPrompt,
+  inspectReplyArrayLength,
+  isSongAlreadyInTargetLanguage,
   parseTranslationResponse,
   sanitizeSongContext,
   shouldDisplayTranslation,
@@ -140,4 +143,51 @@ test("cache key changes with song context", () => {
     }),
     translationCacheKey(["a"], "openai", "m1", "English", "", { includeSongContext: false }),
   );
+  assert.notEqual(
+    translationCacheKey(["a"], "openai", "m1", "English", "", {}, "", "low"),
+    translationCacheKey(["a"], "openai", "m1", "English", "", {}, "", "high"),
+  );
+});
+
+test("buildRetryTranslationPrompt restates exact expected line count", () => {
+  const base = buildTranslationPrompt(["雨", "風"], "English");
+  const retry = buildRetryTranslationPrompt(base, 2, 3);
+  assert.match(retry.user, /had 3 items/);
+  assert.match(retry.user, /exactly 2 strings/);
+  assert.equal(inspectReplyArrayLength('["a", "b", "c"]'), 3);
+  assert.equal(inspectReplyArrayLength("not json"), undefined);
+});
+
+test("isSongAlreadyInTargetLanguage skips same-language songs conservatively", () => {
+  assert.equal(
+    isSongAlreadyInTargetLanguage(
+      ["I can feel the light in your heart", "When the night is all we know", "Just stay with me now"],
+      "English",
+    ),
+    true,
+  );
+  assert.equal(
+    isSongAlreadyInTargetLanguage(["灯篭の灯に照らされてゆく", "幸せな日々に消えてゆく"], "English"),
+    false,
+  );
+  assert.equal(
+    isSongAlreadyInTargetLanguage(["灯篭の灯に照らされてゆく", "幸せな日々に消えてゆく"], "日本語"),
+    true,
+  );
+  assert.equal(
+    isSongAlreadyInTargetLanguage(["我的世界因为你而发光", "我们一起走向未来"], "简体中文"),
+    true,
+  );
+  // Simplified Chinese targeting Traditional Chinese should still be allowed to convert.
+  assert.equal(
+    isSongAlreadyInTargetLanguage(["我的世界因为你而发光", "我们一起走向未来"], "繁體中文"),
+    false,
+  );
+  // Non-English Latin lyrics targeting English must not be falsely skipped.
+  assert.equal(
+    isSongAlreadyInTargetLanguage(["Aku cinta kamu selamanya", "Jangan pergi tinggalkan aku"], "English"),
+    false,
+  );
+  // Instrumental-only lines need no translation.
+  assert.equal(isSongAlreadyInTargetLanguage(["...", "♪ ♪"], "English"), true);
 });

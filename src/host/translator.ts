@@ -1,74 +1,199 @@
-// AI translation transport and cache. One request per song; results cached
-// in localStorage keyed by lyric content and configuration, so replaying a
-// song costs nothing.
+// Song translation transport, live /models discovery, connection tests, and IndexedDB caching.
+// Protocol building, response parsing, and error classification live in src/engine/.
 
 import {
+  buildRetryTranslationPrompt,
   buildTranslationPrompt,
+  inspectReplyArrayLength,
   parseTranslationResponse,
   translationCacheKey,
   type TranslationMeta,
-  type TranslationPrompt,
 } from "../engine/aiTranslation.ts";
-import { isKeyExhaustedStatus, KEY_COOLDOWN_MS, orderApiKeys, parseApiKeys } from "../engine/apiKeys.ts";
-import { log } from "./log.ts";
-import { getSettings } from "./settings.ts";
-
 import {
-  cacheClear,
-  cacheCount,
-  cacheGet,
-  cachePut,
-  type CacheStorage,
-} from "../engine/translationCache.ts";
+  isKeySwitchableError,
+  keyCooldownMsFor,
+  maskApiKey,
+  orderApiKeys,
+  parseApiKeys,
+} from "../engine/apiKeys.ts";
+import {
+  buildGoogleTranslateRequest,
+  buildModelsRequest,
+  buildTranslationRequest,
+  chunkLinesForGoogle,
+  classifyHttpFailure,
+  getProviderSpec,
+  hashKeyIdentity,
+  parseJsonBody,
+  parseModelsResponse,
+  readGoogleTranslateReply,
+  resolveProviderEndpoint,
+  sanitizeErrorSnippet,
+  type HttpRequestSpec,
+  type ModelOption,
+  type TranslationError,
+  type TranslationProviderId,
+} from "../engine/translationProviders.ts";
+import { log } from "./log.ts";
+import {
+  getProviderCredentials,
+  getSettings,
+  type TranslationSettings,
+} from "./settings.ts";
+import {
+  clearCachedModels,
+  clearCachedSongs,
+  countCachedSongs,
+  getCachedModels,
+  getCachedSong,
+  putCachedModels,
+  putCachedSong,
+} from "./translationDb.ts";
 
-const storage: CacheStorage = {
-  getItem: (key) => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: (key) => localStorage.removeItem(key),
-  keys: () => Object.keys(localStorage),
+export { clearCachedModels };
+
+export function cachedTranslationCount(): Promise<number> {
+  return countCachedSongs();
+}
+
+export function clearTranslationCache(): Promise<void> {
+  return clearCachedSongs();
+}
+
+export type TranslationRunOutcome =
+  | { readonly ok: true; readonly lines: string[]; readonly fromCache: boolean }
+  | { readonly ok: false; readonly aborted: boolean; readonly error?: TranslationError };
+
+export type ModelsFetchResult = {
+  readonly models: readonly ModelOption[];
+  readonly fromCache: boolean;
+  readonly error?: TranslationError;
 };
 
-export function cachedTranslationCount(): number {
-  return cacheCount(storage);
-}
+export type ConnectionTestResult = {
+  readonly ok: boolean;
+  readonly latencyMs: number;
+  readonly sample?: string;
+  readonly modelCount?: number;
+  readonly error?: TranslationError;
+};
 
-export function clearTranslationCache(): void {
-  cacheClear(storage);
-}
+class RequestFailure extends Error {
+  readonly detail: TranslationError;
 
-export function translationConfigured(): boolean {
-  const s = getSettings();
-  return parseApiKeys(s.aiApiKey).length > 0 && s.aiModel.trim() !== "";
-}
-
-function endpointFor(settings: ReturnType<typeof getSettings>): string {
-  if (settings.aiProvider === "gemini") return "https://generativelanguage.googleapis.com/v1beta";
-  return settings.aiBaseUrl.trim().replace(/\/+$/u, "");
-}
-
-/** Keys that recently hit a limit, mapped to when they may be reused. */
-const keyCooldown = new Map<string, number>();
-let keyCursor = 0;
-
-class KeyExhausted extends Error {
-  readonly status: number;
-
-  constructor(status: number) {
-    super(`HTTP ${status}`);
-    this.status = status;
+  constructor(detail: TranslationError) {
+    super(detail.message);
+    this.detail = detail;
   }
 }
 
+/** Keys that recently hit a limit or rejection, mapped to when they may be reused. */
+const keyCooldown = new Map<string, number>();
+let keyCursor = 0;
+
+/** Deduplicate concurrent /models fetches for the same provider/endpoint/key. */
+const inflightModels = new Map<string, Promise<ModelsFetchResult>>();
+
+export function resetTranslatorStateForTests(): void {
+  keyCooldown.clear();
+  keyCursor = 0;
+  inflightModels.clear();
+}
+
+export function translationConfigured(
+  tSettings: TranslationSettings = getSettings().translation,
+): boolean {
+  const spec = getProviderSpec(tSettings.provider);
+  if (spec.id === "google") return true;
+  const creds = getProviderCredentials(tSettings.provider, tSettings);
+  const endpoint = resolveProviderEndpoint(tSettings.provider, creds.baseUrl);
+  if (endpoint === "") return false;
+  if (spec.needsModel && creds.model.trim() === "") return false;
+  if (spec.keyRequired && parseApiKeys(creds.apiKey).length === 0) return false;
+  return true;
+}
+
+function activeEffortFor(tSettings: TranslationSettings): string {
+  const spec = getProviderSpec(tSettings.provider);
+  if (spec.supportsReasoningEffort) return tSettings.reasoningEffort;
+  if (spec.supportsThinkingLevel) return tSettings.thinkingLevel;
+  return "";
+}
+
+function makeSongCacheKey(
+  lines: readonly string[],
+  meta: TranslationMeta,
+  tSettings: TranslationSettings,
+): { key: string; endpoint: string; model: string } {
+  const spec = getProviderSpec(tSettings.provider);
+  const creds = getProviderCredentials(tSettings.provider, tSettings);
+  const endpoint = resolveProviderEndpoint(tSettings.provider, creds.baseUrl);
+  const model = spec.needsModel ? creds.model.trim() : "";
+  const key = translationCacheKey(
+    lines,
+    tSettings.provider,
+    model,
+    tSettings.targetLang,
+    spec.supportsPromptOptions ? tSettings.customPrompt : "",
+    spec.supportsPromptOptions
+      ? { includeSongContext: tSettings.songContext, title: meta.title, artist: meta.artist }
+      : { includeSongContext: false },
+    endpoint,
+    activeEffortFor(tSettings),
+  );
+  return { key, endpoint, model };
+}
+
+/** Fast cache lookup before paying the settle delay or hitting the network. */
+export async function lookupCachedSongTranslation(
+  lines: readonly string[],
+  meta: TranslationMeta,
+): Promise<string[] | undefined> {
+  const tSettings = getSettings().translation;
+  if (!translationConfigured(tSettings) || lines.length === 0) return undefined;
+  const { key } = makeSongCacheKey(lines, meta, tSettings);
+  return getCachedSong(key, lines.length);
+}
+
+async function fetchJson(spec: HttpRequestSpec, signal: AbortSignal): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(spec.url, {
+      method: spec.method,
+      headers: spec.headers,
+      body: spec.body,
+      signal,
+    });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    const message = err instanceof Error ? sanitizeErrorSnippet(err.message) : "network error";
+    throw new RequestFailure({ kind: "network", message: message || "network error" });
+  }
+  const bodyText = await response.text().catch(() => "");
+  if (!response.ok) {
+    throw new RequestFailure(
+      classifyHttpFailure(response.status, bodyText, response.headers.get("Retry-After"), Date.now()),
+    );
+  }
+  const parsed = parseJsonBody(bodyText);
+  if (!parsed.ok) throw new RequestFailure(parsed.error);
+  return parsed.data;
+}
+
 /**
- * Try each configured key in turn until one answers. A key that reports a
- * rate limit, exhausted quota, or rejection is put on cooldown and the next
- * key is tried for the same song.
+ * Try each configured key in turn until one answers. Key-specific failures
+ * (401/402/403/429) put that key on cooldown (respecting Retry-After) and rotate
+ * to the next key for the same song.
  */
-async function requestWithKeys(
+async function requestWithKeys<T>(
   keys: readonly string[],
-  attempt: (key: string) => Promise<string>,
+  attempt: (key: string) => Promise<T>,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<T> {
+  if (keys.length === 0) {
+    // Custom OpenAI-compatible endpoints (e.g. local Ollama) may not need a key.
+    return attempt("");
+  }
   const ordered = orderApiKeys(keys, keyCursor, keyCooldown, Date.now());
   let lastError: unknown;
   for (const key of ordered) {
@@ -79,10 +204,13 @@ async function requestWithKeys(
       keyCooldown.delete(key);
       return result;
     } catch (err) {
-      if (err instanceof KeyExhausted) {
-        keyCooldown.set(key, Date.now() + KEY_COOLDOWN_MS);
+      if (err instanceof RequestFailure && isKeySwitchableError(err.detail.kind)) {
+        const cooldown = keyCooldownMsFor(err.detail.kind, err.detail.retryAfterMs);
+        keyCooldown.set(key, Date.now() + cooldown);
         if (keys.length > 1) {
-          log.warn(`API key ${maskKey(key)} unavailable (${err.status}); trying the next key`);
+          log.warn(
+            `API key ${maskApiKey(key)} unavailable (${err.detail.message}); trying the next key`,
+          );
         }
         lastError = err;
         continue;
@@ -90,146 +218,385 @@ async function requestWithKeys(
       throw err;
     }
   }
-  throw lastError ?? new Error("no usable API key");
+  throw lastError ?? new RequestFailure({ kind: "auth", message: "no usable API key" });
 }
 
-function maskKey(key: string): string {
-  return key.length <= 8 ? "…" : `${key.slice(0, 4)}…${key.slice(-4)}`;
+async function translateChunkGoogle(
+  chunk: readonly string[],
+  targetLang: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const joined = chunk.join("\n");
+  const data = await fetchJson(buildGoogleTranslateRequest(joined, targetLang), signal);
+  const translated = readGoogleTranslateReply(data);
+  const split = translated.split(/\r?\n/u).map((s) => s.trim());
+  if (split.length === chunk.length) return split;
+
+  // Google occasionally merges or splits newlines on multi-line blocks; fall back per-line for that chunk only.
+  const singleLines: string[] = [];
+  for (const line of chunk) {
+    if (signal.aborted) throw new Error("aborted");
+    if (line.trim() === "") {
+      singleLines.push("");
+      continue;
+    }
+    const singleData = await fetchJson(buildGoogleTranslateRequest(line, targetLang), signal);
+    singleLines.push(readGoogleTranslateReply(singleData).trim());
+  }
+  return singleLines;
+}
+
+async function translateViaGoogle(
+  lines: readonly string[],
+  targetLang: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const chunks = chunkLinesForGoogle(lines);
+  const out: string[] = [];
+  for (const chunk of chunks) {
+    if (signal.aborted) throw new Error("aborted");
+    const translated = await translateChunkGoogle(chunk, targetLang, signal);
+    out.push(...translated);
+  }
+  return out;
+}
+
+function stripVerbatimLineNumbering(lines: readonly string[], translated: string[]): string[] {
+  return translated.map((target, index) => {
+    const source = lines[index]!;
+    return target === `${index + 1}. ${source}` ? source : target;
+  });
+}
+
+function toTranslationError(err: unknown): TranslationError {
+  if (err instanceof RequestFailure) return err.detail;
+  const message = err instanceof Error ? sanitizeErrorSnippet(err.message) : "translation failed";
+  return { kind: "invalid_response", message: message || "translation failed" };
 }
 
 /**
- * Translate a whole song. Returns undefined when unconfigured, aborted, or
- * the response violates the line contract; never partial output.
+ * Translate a whole song. Checks IndexedDB first, rotates API keys with
+ * Retry-After cooldowns, performs one bounded retry on line-count mismatch,
+ * and never returns partial output.
  */
 export async function translateSong(
   lines: readonly string[],
   meta: TranslationMeta,
   signal: AbortSignal,
-): Promise<string[] | undefined> {
-  const s = getSettings();
-  if (!translationConfigured() || lines.length === 0) return undefined;
-  const endpoint = endpointFor(s);
+): Promise<TranslationRunOutcome> {
+  const tSettings = getSettings().translation;
+  if (!translationConfigured(tSettings) || lines.length === 0) {
+    return { ok: false, aborted: false };
+  }
 
-  const context = { includeSongContext: s.aiSongContext, title: meta.title, artist: meta.artist };
-  const key = translationCacheKey(
-    lines,
-    s.aiProvider,
-    s.aiModel,
-    s.aiTargetLang,
-    s.aiCustomPrompt,
-    context,
-    endpoint,
-  );
-  const hit = cacheGet(storage, key, lines.length);
+  const { key, endpoint, model } = makeSongCacheKey(lines, meta, tSettings);
+  const hit = await getCachedSong(key, lines.length);
+  if (signal.aborted) return { ok: false, aborted: true };
   if (hit) {
     log.debug("translation cache hit");
-    return hit;
+    return { ok: true, lines: hit, fromCache: true };
   }
 
-  const prompt = buildTranslationPrompt(lines, s.aiTargetLang, meta, s.aiCustomPrompt, {
-    includeSongContext: s.aiSongContext,
+  if (tSettings.provider === "google") {
+    log.info(`translating ${lines.length} lines via google`);
+    try {
+      const translated = await translateViaGoogle(lines, tSettings.targetLang, signal);
+      if (signal.aborted) return { ok: false, aborted: true };
+      await putCachedSong({
+        key,
+        title: meta.title ?? "",
+        artist: meta.artist ?? "",
+        provider: "google",
+        model: "",
+        targetLang: tSettings.targetLang,
+        lines: translated,
+        updatedAt: Date.now(),
+      });
+      return { ok: true, lines: translated, fromCache: false };
+    } catch (err) {
+      if (signal.aborted) return { ok: false, aborted: true };
+      return { ok: false, aborted: false, error: toTranslationError(err) };
+    }
+  }
+
+  const creds = getProviderCredentials(tSettings.provider, tSettings);
+  const keys = parseApiKeys(creds.apiKey);
+  const prompt = buildTranslationPrompt(lines, tSettings.targetLang, meta, tSettings.customPrompt, {
+    includeSongContext: tSettings.songContext,
   });
-  const keys = parseApiKeys(s.aiApiKey);
+
   log.info(
-    `translating ${lines.length} lines via ${s.aiProvider}/${s.aiModel}` +
+    `translating ${lines.length} lines via ${tSettings.provider}/${model}` +
       (keys.length > 1 ? ` (${keys.length} keys available)` : ""),
   );
-  const buildCall = s.aiProvider === "gemini" ? geminiCall : openAiCall;
-  let raw: string;
-  try {
-    raw = await requestWithKeys(
+
+  const callModel = async (currentPrompt: typeof prompt): Promise<string> => {
+    return requestWithKeys(
       keys,
-      (key) => send(buildCall({ baseUrl: endpoint, apiKey: key, model: s.aiModel, ...prompt }), signal),
+      async (apiKey) => {
+        const req = buildTranslationRequest({
+          provider: tSettings.provider,
+          endpoint,
+          apiKey,
+          model,
+          reasoningEffort: tSettings.reasoningEffort,
+          thinkingLevel: tSettings.thinkingLevel,
+          ...currentPrompt,
+        });
+        const data = await fetchJson(req, signal);
+        try {
+          return req.readReply(data);
+        } catch (err) {
+          throw new RequestFailure({
+            kind: "invalid_response",
+            message: err instanceof Error ? err.message : "unexpected response shape",
+          });
+        }
+      },
       signal,
     );
-  } catch (err) {
-    if (!signal.aborted) log.warn("translation request failed", err);
-    return undefined;
-  }
-  if (signal.aborted) return undefined;
-  const parsed = parseTranslationResponse(raw, lines.length);
-  if (!parsed) {
-    log.warn(`translation response violated the ${lines.length}-line contract`);
-    return undefined;
-  }
-  for (const [index, line] of lines.entries()) {
-    // For verbatim echoes only, the input number isn't part of the lyric.
-    if (parsed[index] === `${index + 1}. ${line}`) parsed[index] = line;
-  }
-  cachePut(storage, key, parsed);
-  return parsed;
-}
+  };
 
-type ProviderRequest = {
-  url: string;
-  headers: Record<string, string>;
-  body: unknown;
-  /** Pull the reply text out; throw with a provider-specific reason if absent. */
-  readReply: (data: unknown) => string;
-};
+  try {
+    let raw = await callModel(prompt);
+    if (signal.aborted) return { ok: false, aborted: true };
+    let parsed = parseTranslationResponse(raw, lines.length);
 
-type CallOptions = TranslationPrompt & {
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-};
+    if (!parsed) {
+      const actual = inspectReplyArrayLength(raw);
+      log.warn(
+        `translation reply broke the ${lines.length}-line contract` +
+          (actual !== undefined ? ` (got ${actual})` : "") +
+          "; retrying once",
+      );
+      raw = await callModel(buildRetryTranslationPrompt(prompt, lines.length, actual));
+      if (signal.aborted) return { ok: false, aborted: true };
+      parsed = parseTranslationResponse(raw, lines.length);
+    }
 
-const TEMPERATURE = 0.3;
+    if (!parsed) {
+      return {
+        ok: false,
+        aborted: false,
+        error: {
+          kind: "line_count",
+          message: `reply did not match the ${lines.length}-line contract`,
+        },
+      };
+    }
 
-function openAiCall({ baseUrl, apiKey, model, system, user }: CallOptions): ProviderRequest {
-  return {
-    url: `${baseUrl}/chat/completions`,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: {
+    const cleaned = stripVerbatimLineNumbering(lines, parsed);
+    await putCachedSong({
+      key,
+      title: meta.title ?? "",
+      artist: meta.artist ?? "",
+      provider: tSettings.provider,
       model,
-      temperature: TEMPERATURE,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    },
-    readReply: (data) => {
-      const content = (data as { choices?: { message?: { content?: string } }[] })
-        .choices?.[0]?.message?.content;
-      if (typeof content !== "string") throw new Error("no content in response");
-      return content;
-    },
-  };
-}
-
-function geminiCall({ baseUrl, apiKey, model, system, user }: CallOptions): ProviderRequest {
-  return {
-    url: `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: {
-      system_instruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: { temperature: TEMPERATURE },
-    },
-    readReply: (data) => {
-      const parts = (data as { candidates?: { content?: { parts?: { text?: string }[] } }[] })
-        .candidates?.[0]?.content?.parts;
-      if (!parts) throw new Error("no candidates in response");
-      return parts.map((part) => part.text ?? "").join("");
-    },
-  };
-}
-
-async function send(request: ProviderRequest, signal: AbortSignal): Promise<string> {
-  const response = await fetch(request.url, {
-    method: "POST",
-    signal,
-    headers: request.headers,
-    body: JSON.stringify(request.body),
-  });
-  if (!response.ok) {
-    // A key-specific refusal is recoverable: requestWithKeys tries the next
-    // key for the same song. Anything else fails the request outright.
-    if (isKeyExhaustedStatus(response.status)) throw new KeyExhausted(response.status);
-    throw new Error(`HTTP ${response.status}`);
+      targetLang: tSettings.targetLang,
+      lines: cleaned,
+      updatedAt: Date.now(),
+    });
+    return { ok: true, lines: cleaned, fromCache: false };
+  } catch (err) {
+    if (signal.aborted) return { ok: false, aborted: true };
+    return { ok: false, aborted: false, error: toTranslationError(err) };
   }
-  return request.readReply(await response.json());
+}
+
+const MODELS_TIMEOUT_MS = 15_000;
+const TEST_CONNECTION_TIMEOUT_MS = 25_000;
+
+/**
+ * Live `/models` auto-discovery for any AI provider (including Custom
+ * OpenAI-compatible proxies), cached in IndexedDB for 24h per endpoint and key.
+ */
+export async function fetchProviderModels(
+  provider: TranslationProviderId,
+  options: {
+    readonly force?: boolean;
+    readonly baseUrl?: string;
+    readonly apiKey?: string;
+    readonly signal?: AbortSignal;
+  } = {},
+): Promise<ModelsFetchResult> {
+  const spec = getProviderSpec(provider);
+  if (!spec.needsModel) return { models: [], fromCache: false };
+
+  const tSettings = getSettings().translation;
+  const saved = getProviderCredentials(provider, tSettings);
+  const rawBaseUrl = options.baseUrl !== undefined ? options.baseUrl : saved.baseUrl;
+  const rawKeys = options.apiKey !== undefined ? options.apiKey : saved.apiKey;
+  const endpoint = resolveProviderEndpoint(provider, rawBaseUrl);
+  if (endpoint === "") {
+    return {
+      models: [],
+      fromCache: false,
+      error: { kind: "bad_request", message: "invalid or empty base URL" },
+    };
+  }
+  const keys = parseApiKeys(rawKeys);
+  if (spec.keyRequired && keys.length === 0) {
+    return { models: [], fromCache: false };
+  }
+  const firstKey = keys[0] ?? "";
+  const keyHash = hashKeyIdentity(firstKey);
+  const cacheKey = `${provider}|${endpoint}|${keyHash}`;
+
+  if (!options.force) {
+    const cached = await getCachedModels(cacheKey);
+    if (cached && cached.length > 0) {
+      return { models: cached, fromCache: true };
+    }
+  }
+
+  const existing = inflightModels.get(cacheKey);
+  if (existing) return existing;
+
+  const task = (async (): Promise<ModelsFetchResult> => {
+    const req = buildModelsRequest(provider, endpoint, firstKey);
+    if (!req) return { models: [], fromCache: false };
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), MODELS_TIMEOUT_MS);
+    const onExternalAbort = () => controller.abort();
+    options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+
+    try {
+      const data = await fetchJson(req, controller.signal);
+      const models = parseModelsResponse(provider, data);
+      if (models.length > 0) {
+        await putCachedModels({
+          cacheKey,
+          provider,
+          endpoint,
+          keyHash,
+          models,
+          fetchedAt: Date.now(),
+        });
+      }
+      return { models, fromCache: false };
+    } catch (err) {
+      if (options.signal?.aborted) return { models: [], fromCache: false };
+      if (controller.signal.aborted) {
+        return {
+          models: [],
+          fromCache: false,
+          error: { kind: "timeout", message: "model list request timed out" },
+        };
+      }
+      return { models: [], fromCache: false, error: toTranslationError(err) };
+    } finally {
+      window.clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onExternalAbort);
+      inflightModels.delete(cacheKey);
+    }
+  })();
+
+  inflightModels.set(cacheKey, task);
+  return task;
+}
+
+/**
+ * Verify the configured provider, endpoint, key, and (when set) model with one
+ * lightweight request so users get immediate feedback in Settings.
+ */
+export async function testTranslationConnection(
+  options: {
+    readonly provider?: TranslationProviderId;
+    readonly baseUrl?: string;
+    readonly apiKey?: string;
+    readonly model?: string;
+    readonly signal?: AbortSignal;
+  } = {},
+): Promise<ConnectionTestResult> {
+  const tSettings = getSettings().translation;
+  const provider = options.provider ?? tSettings.provider;
+  const spec = getProviderSpec(provider);
+  const saved = getProviderCredentials(provider, tSettings);
+  const rawBaseUrl = options.baseUrl !== undefined ? options.baseUrl : saved.baseUrl;
+  const rawKeys = options.apiKey !== undefined ? options.apiKey : saved.apiKey;
+  const model = (options.model !== undefined ? options.model : saved.model).trim();
+
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), TEST_CONNECTION_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+
+  try {
+    if (provider === "google") {
+      const data = await fetchJson(buildGoogleTranslateRequest("こんにちは", "English"), controller.signal);
+      const sample = readGoogleTranslateReply(data).trim();
+      return { ok: sample !== "", latencyMs: Date.now() - startedAt, sample };
+    }
+
+    const endpoint = resolveProviderEndpoint(provider, rawBaseUrl);
+    if (endpoint === "") {
+      return {
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        error: { kind: "bad_request", message: "enter a valid http(s) base URL first" },
+      };
+    }
+
+    const keys = parseApiKeys(rawKeys);
+    if (spec.keyRequired && keys.length === 0) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        error: { kind: "auth", message: "enter an API key first" },
+      };
+    }
+
+    if (model === "") {
+      const modelsReq = buildModelsRequest(provider, endpoint, keys[0] ?? "");
+      if (!modelsReq) {
+        return {
+          ok: false,
+          latencyMs: Date.now() - startedAt,
+          error: { kind: "bad_request", message: "choose or enter a model first" },
+        };
+      }
+      const data = await fetchJson(modelsReq, controller.signal);
+      const models = parseModelsResponse(provider, data);
+      return { ok: true, latencyMs: Date.now() - startedAt, modelCount: models.length };
+    }
+
+    const prompt = buildTranslationPrompt(["こんにちは"], "English", {}, "", {
+      includeSongContext: false,
+    });
+    const req = buildTranslationRequest({
+      provider,
+      endpoint,
+      apiKey: keys[0] ?? "",
+      model,
+      reasoningEffort: tSettings.reasoningEffort,
+      thinkingLevel: tSettings.thinkingLevel,
+      ...prompt,
+    });
+    const data = await fetchJson(req, controller.signal);
+    const raw = req.readReply(data);
+    const parsed = parseTranslationResponse(raw, 1);
+    return {
+      ok: true,
+      latencyMs: Date.now() - startedAt,
+      sample: parsed?.[0] ?? raw.trim().slice(0, 60),
+    };
+  } catch (err) {
+    if (controller.signal.aborted && !options.signal?.aborted) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        error: { kind: "timeout", message: "connection test timed out" },
+      };
+    }
+    return {
+      ok: false,
+      latencyMs: Date.now() - startedAt,
+      error: toTranslationError(err),
+    };
+  } finally {
+    window.clearTimeout(timer);
+    options.signal?.removeEventListener("abort", onExternalAbort);
+  }
 }

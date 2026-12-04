@@ -32,15 +32,15 @@ export function applyStyles(): void {
   // font across songs.
   let fontRule = "";
   if (settings.useRowFont && settings.rowFontStack.trim() !== "") {
-    fontRule += `.${ROW_CLASS} { font-family: ${settings.rowFontStack} !important; }\n`;
+    fontRule += `.${ROW_CLASS}, .kashiyomi-tx { font-family: ${settings.rowFontStack} !important; }\n`;
   }
   if (settings.useJpFont && settings.jpFontStack.trim() !== "") {
     fontRule += `ul.lyric li p[lang="ja"] { font-family: ${settings.jpFontStack} !important; }\n`;
-    fontRule += `.${ROW_CLASS}[lang="ja"] { font-family: ${settings.jpFontStack} !important; }\n`;
+    fontRule += `.${ROW_CLASS}[lang="ja"], .kashiyomi-tx[lang="ja"] { font-family: ${settings.jpFontStack} !important; }\n`;
   }
   if (settings.useZhFont && settings.zhFontStack.trim() !== "") {
     fontRule += `ul.lyric li p[lang="zh"] { font-family: ${settings.zhFontStack} !important; }\n`;
-    fontRule += `.${ROW_CLASS}[lang="zh"] { font-family: ${settings.zhFontStack} !important; }\n`;
+    fontRule += `.${ROW_CLASS}[lang="zh"], .kashiyomi-tx[lang="zh"] { font-family: ${settings.zhFontStack} !important; }\n`;
   }
   // The notice follows the panel language, not the song, and is always emitted: useZhFont is
   // off by default, and without this a Chinese notice renders in a Japanese face.
@@ -49,10 +49,9 @@ export function applyStyles(): void {
   style.textContent = `
 .${ROW_CLASS} {
   font-size: 0.72em;
-  /* Multiplies with NCM's own line colour, which is rgba(255,255,255,0.4) on
-     inactive lines and opaque on the active one. At 0.72 that left a reading
-     row at 29% on inactive lines. Size still carries the hierarchy. */
-  opacity: 0.85;
+  /* Size carries the hierarchy; keep opacity at 1 so active reading rows stay
+     full white and inactive rows inherit NCM's own 40% dim directly. */
+  opacity: 1;
   line-height: 1.35;
   margin-top: 2px;
 }
@@ -62,6 +61,12 @@ export function applyStyles(): void {
 .kashiyomi-notice {
   font-style: italic;
   opacity: 0.55;
+}
+.kashiyomi-tx {
+  font-size: 0.72em;
+  line-height: 1.35;
+  opacity: 1;
+  margin-top: 2px;
 }
 /* Wide readings can collide across the space between phrases; 0.2em on each side that faces a
    space cleared every measured case. */

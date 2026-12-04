@@ -171,6 +171,20 @@ export const PANEL_CSS = `
 .kashiyomi-config .kc-about { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
 .kashiyomi-config .kc-about .kc-muted { opacity: 0.68; word-break: break-all; }
 .kashiyomi-config .kc-link { color: inherit; text-decoration: underline; cursor: pointer; opacity: 0.85; }
+.kashiyomi-config .kc-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.kashiyomi-config .kc-inline-full { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.kashiyomi-config .kc-inline-full .kc-select { flex: 1 1 180px; min-width: 0; }
+.kashiyomi-config .kc-inline-full .kc-select-trigger { width: 100%; min-width: 0; }
+.kashiyomi-config .kc-status { font-size: 12px; opacity: 0.72; flex: 1 1 100%; word-break: break-word; }
+.kashiyomi-config .kc-status-ok { color: #5bd68a; opacity: 1; }
+.kashiyomi-config.kc-theme-light .kc-status-ok { color: #197a41; }
+.kashiyomi-config .kc-status-err { color: #ff6b6b; opacity: 1; }
+.kashiyomi-config.kc-theme-light .kc-status-err { color: #c72c2c; }
+.kashiyomi-config .kc-pill {
+  font-size: 11px; padding: 2px 7px; border-radius: 999px;
+  background: var(--kc-control-bg); border: 1px solid var(--kc-control-border);
+  opacity: 0.82; white-space: nowrap;
+}
 @media (max-width: 1100px) {
   .kashiyomi-config .kc-scroll { grid-template-columns: minmax(0, 1fr); }
   .kashiyomi-config .kc-col-side { position: static; }

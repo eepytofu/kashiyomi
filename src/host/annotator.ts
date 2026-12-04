@@ -37,15 +37,17 @@ import {
   markAnnotated,
   sourceText,
   providerTranslationHint,
+  watchLyricsVisibility,
 } from "./lyricDom.ts";
 import { cachedAnnotation, cacheAnnotation } from "./annotationCache.ts";
-import { maybeTranslate, resetTranslation } from "./translationLane.ts";
+import { clearFailedTranslation, maybeTranslate, resetTranslation } from "./translationLane.ts";
 import { getSettings } from "./settings.ts";
 import { log } from "./log.ts";
 import type { AssetPaths } from "./assetPaths.ts";
 
 let assetPaths: AssetPaths | undefined;
 let observer: MutationObserver | undefined;
+let stopWatchingVisibility: (() => void) | undefined;
 let scanTimer: number | undefined;
 let scanning = false;
 let revision = 0;
@@ -55,15 +57,18 @@ const renderedRoute = new WeakMap<HTMLElement, string>();
 export function startAnnotator(paths: AssetPaths): void {
   assetPaths = paths;
   observer?.disconnect();
+  stopWatchingVisibility?.();
   observer = new MutationObserver((records) => {
     if (lyricsChanged(records)) scheduleScan();
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  stopWatchingVisibility = watchLyricsVisibility(scheduleScan);
   scheduleScan();
   log.info("annotator started");
 }
 
 export function rescan(): void {
+  clearFailedTranslation();
   clearAnnotations();
   observer?.takeRecords();
   scheduleScan();

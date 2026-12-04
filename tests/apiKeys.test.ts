@@ -1,10 +1,18 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { isKeyExhaustedStatus, orderApiKeys, parseApiKeys } from "../src/engine/apiKeys.ts";
+import {
+  isKeySwitchableError,
+  KEY_COOLDOWN_MS,
+  keyCooldownMsFor,
+  maskApiKey,
+  orderApiKeys,
+  parseApiKeys,
+  RATE_LIMIT_COOLDOWN_MS,
+} from "../src/engine/apiKeys.ts";
 
-test("parses keys separated by newlines or commas", () => {
+test("parses keys separated by newlines or commas and deduplicates", () => {
   assert.deepEqual(parseApiKeys("key-a\nkey-b\nkey-c"), ["key-a", "key-b", "key-c"]);
-  assert.deepEqual(parseApiKeys("key-a, key-b ,key-c"), ["key-a", "key-b", "key-c"]);
+  assert.deepEqual(parseApiKeys("key-a, key-b ,key-a ,key-c"), ["key-a", "key-b", "key-c"]);
   assert.deepEqual(parseApiKeys("  key-a  "), ["key-a"]);
   assert.deepEqual(parseApiKeys("\n\n"), []);
 });
@@ -24,7 +32,6 @@ test("resting keys are tried last but not dropped", () => {
   const keys = ["a", "b", "c"];
   const cooldown = new Map([["a", 5_000]]);
   assert.deepEqual(orderApiKeys(keys, 0, cooldown, 1_000), ["b", "c", "a"]);
-  // Once the cooldown lapses the normal order returns.
   assert.deepEqual(orderApiKeys(keys, 0, cooldown, 6_000), ["a", "b", "c"]);
 });
 
@@ -37,11 +44,24 @@ test("all keys resting still yields every key", () => {
   assert.deepEqual(orderApiKeys(keys, 0, cooldown, 1_000).sort(), ["a", "b"]);
 });
 
-test("statuses that justify trying another key", () => {
-  for (const status of [401, 402, 403, 429]) {
-    assert.equal(isKeyExhaustedStatus(status), true, String(status));
-  }
-  for (const status of [200, 400, 404, 500, 503]) {
-    assert.equal(isKeyExhaustedStatus(status), false, String(status));
-  }
+test("only key-scoped failures rotate to the next key", () => {
+  assert.equal(isKeySwitchableError("rate_limit"), true);
+  assert.equal(isKeySwitchableError("quota"), true);
+  assert.equal(isKeySwitchableError("auth"), true);
+  assert.equal(isKeySwitchableError("bad_request"), false);
+  assert.equal(isKeySwitchableError("server"), false);
+  assert.equal(isKeySwitchableError("not_found"), false);
+  assert.equal(isKeySwitchableError("timeout"), false);
+});
+
+test("cooldown respects Retry-After for rate limits and longer rest for auth/quota", () => {
+  assert.equal(keyCooldownMsFor("rate_limit"), RATE_LIMIT_COOLDOWN_MS);
+  assert.equal(keyCooldownMsFor("rate_limit", 12_000), 12_000);
+  assert.equal(keyCooldownMsFor("auth"), KEY_COOLDOWN_MS);
+  assert.equal(keyCooldownMsFor("quota"), KEY_COOLDOWN_MS);
+});
+
+test("masks keys safely", () => {
+  assert.equal(maskApiKey("short"), "…");
+  assert.equal(maskApiKey("sk-1234567890abcd"), "sk-1…abcd");
 });

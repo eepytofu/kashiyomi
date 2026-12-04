@@ -64,10 +64,21 @@ async function start(): Promise<void> {
     cancelDictionary,
     settings: () => {
       const settings = getSettings();
-      const count = parseApiKeys(settings.aiApiKey).length;
+      const redactedProviders: Record<string, { apiKey: string; model: string; baseUrl?: string }> = {};
+      for (const [id, creds] of Object.entries(settings.translation.providers)) {
+        if (!creds) continue;
+        const count = parseApiKeys(creds.apiKey).length;
+        redactedProviders[id] = {
+          ...creds,
+          apiKey: count === 0 ? "" : `<redacted: ${count} key${count === 1 ? "" : "s"}>`,
+        };
+      }
       return {
         ...settings,
-        aiApiKey: count === 0 ? "" : `<redacted: ${count} key${count === 1 ? "" : "s"}>`,
+        translation: {
+          ...settings.translation,
+          providers: redactedProviders,
+        },
       };
     },
   };

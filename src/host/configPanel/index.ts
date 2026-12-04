@@ -2,7 +2,7 @@
 // settings cards on the left, a live preview (rendered with the production
 // line renderer) and an about card on the right.
 
-import { rescan, rescanTranslation } from "../annotator.ts";
+import { rescan } from "../annotator.ts";
 import { panelLang, setPanelLang, t, type PanelLang } from "../i18n.ts";
 import {
   DEFAULT_JP_FONT_STACK,
@@ -25,7 +25,7 @@ import {
   toggleRow,
   type BooleanSettingKey,
 } from "./rows.ts";
-import { apiKeysRow, clearCacheRow, providerRow, targetLangRow, translationTextRow } from "./translationRows.ts";
+import { buildTranslationCard } from "./translationRows.ts";
 
 const REPO_URL = "https://github.com/eepytofu/kashiyomi";
 
@@ -140,33 +140,7 @@ function render(root: HTMLElement, restoreTab?: TabKey): void {
   left.appendChild(fonts);
 
   left.appendChild(tabAnchor("translation", t("sectionAi")));
-  const ai = card();
-  ai.appendChild(toggleRow("aiAutoTranslate", t("aiAuto"), t("aiAutoDesc"), rescanTranslation, false));
-  ai.appendChild(toggleRow("aiSongContext", t("aiSongContext"), t("aiSongContextDesc"), rescanTranslation, false));
-
-  const baseUrlRow = translationTextRow("aiBaseUrl", "aiBaseUrl", "aiBaseUrlDesc", "https://api.openai.com/v1");
-  const modelRow = translationTextRow("aiModel", "aiModel", "aiModelDesc");
-  const modelPlaceholder = (provider: string): string =>
-    provider === "gemini" ? "gemini-3.5-flash-lite" : "gpt-5.6-luna";
-  // Both rows always exist; the provider only decides how they look. Rebuilding
-  // the panel to add or drop one row took the focused <select> with it.
-  const applyProvider = (provider: string): void => {
-    // Gemini has a fixed Google endpoint; the base URL only applies to
-    // OpenAI-compatible providers.
-    baseUrlRow.style.display = provider === "openai" ? "" : "none";
-    const model = modelRow.querySelector("input");
-    if (model) model.placeholder = modelPlaceholder(provider);
-  };
-
-  ai.appendChild(providerRow(applyProvider));
-  ai.appendChild(baseUrlRow);
-  ai.appendChild(apiKeysRow());
-  ai.appendChild(modelRow);
-  applyProvider(getSettings().aiProvider);
-  ai.appendChild(targetLangRow());
-  ai.appendChild(translationTextRow("aiCustomPrompt", "aiCustomPrompt", "aiCustomPromptDesc"));
-  ai.appendChild(clearCacheRow());
-  left.appendChild(ai);
+  left.appendChild(buildTranslationCard());
 
   left.appendChild(tabAnchor("advanced", t("sectionAdvanced")));
   const adv = card();
